@@ -1,14 +1,17 @@
 # A K-of-N signer group under `option_independent_secrets`
 
 A design note: one way for a Lightning node whose keys are held by several
-signers to meet the multi-signer requirements of [BOLT 3, "Independent
-Per-commitment Secrets"](https://github.com/lightning-blake2b/bolts/pull/17).
+signers to follow the guidance for multi-signer nodes in [BOLT 3,
+"Independent Per-commitment
+Secrets"](https://github.com/lightning-blake2b/bolts/pull/17).
 
-BOLT 3 states what such a node must ensure. This note describes how a group
-of signers can ensure it. Everything here happens inside the node, between
-its signers, and nothing in it is visible to the channel peer, which sees an
-ordinary channel with `option_independent_secrets`. So this note is not part
-of the spec, and another design that meets the same requirements is as good.
+BOLT 3 describes, as non-normative guidance, what such a node needs to
+ensure: the peer can't check any of it, so the spec doesn't require it.
+This note describes how a group of signers can ensure it. Everything here
+happens inside the node, between its signers, and nothing in it is visible
+to the channel peer, which sees an ordinary channel with
+`option_independent_secrets`. So this note is not part of the spec, and
+another design that reaches the same outcome is as good.
 
 Status: a draft, for discussion. The parts most in need of review are listed
 under [Open questions](#13-open-questions).
@@ -53,7 +56,7 @@ under [Open questions](#13-open-questions).
 9. [Splices](#9-splices)
 10. [Nonces](#10-nonces)
 11. [What it costs](#11-what-it-costs)
-12. [How it meets the BOLT 2 and BOLT 3 requirements](#12-how-it-meets-the-bolt-2-and-bolt-3-requirements)
+12. [How it meets BOLT 2 and BOLT 3](#12-how-it-meets-bolt-2-and-bolt-3)
 13. [Open questions](#13-open-questions)
 14. [References](#14-references)
 
@@ -418,12 +421,15 @@ later one, so the channel can't advance past n; the node closes.
 
 The node signs the latest commitment it has not revoked that enough signers
 will sign, and only where the `channel_reestablish` rules of BOLT 2 allow
-it. This design takes BOLT 2's multi-signer option: where those rules say a
-node that can't check the peer's claim must not broadcast, it may instead
+it. This design takes BOLT 2's permission for a node whose signers keep
+their own records where a restore can't roll them back (section 8): where
+those rules say a node that can't check the peer's claim must not
+broadcast, it may instead
 fail the channel and broadcast what its signers will sign, since they sign
-nothing they have revoked. It still keeps the peer's claimed
-`next_revocation_number` and `your_last_per_commitment_secret`, even after
-failing the channel, and checks them once it can, as BOLT 2 requires; once
+nothing they have revoked. It still keeps every
+`next_revocation_number` and `your_last_per_commitment_secret` the peer
+claims, even after failing the channel, and checks them once it can, as
+BOLT 2 requires; once
 it has found a claim of a later state to be true, it doesn't broadcast at
 all.
 
@@ -543,15 +549,17 @@ A forged higher value can't be made, since it is signed by the signer
 itself. A revocation's writes have been seen by at least K other signers,
 so by one that isn't colluding. But a close or a signature can go on with
 only K signers up, so its write may have been seen only by colluding ones,
-which can hide it. Detection alone therefore doesn't meet the BOLT 3
-requirement; it only backs up storage that can't be rolled back.
+which can hide it. Detection alone therefore doesn't meet BOLT 3's
+guidance, nor the condition of BOLT 2's permission to broadcast; it only
+backs up storage that can't be rolled back.
 
 ## 9. Splices
 
 **Who holds the new key.** A splice moves the channel to a new funding
 output. Its funding key must be held by exactly the same signers as the key
-it replaces, with the same threshold K. A key held by other signers would
-hand them the funds, outside every requirement here; a lower threshold
+it replaces, with the same threshold K, so the same sets of them able to
+sign. A key held by other signers would hand them the funds, outside
+everything here; a lower threshold
 would lower the bound for the rest of the channel; a higher one, K′, would
 let the K − 1 colluders block a close unless N ≥ K + K′ − 1; and a key held by
 only some of them would let those drop a signer that refuses to sign. So a node
@@ -716,9 +724,15 @@ here the peer chooses the tweaks, so the loss needs its own analysis. See
   implementations so far. It must store them all; at a limit it sets per
   channel it can splice, which lets it drop older ones, or close.
 
-## 12. How it meets the BOLT 2 and BOLT 3 requirements
+## 12. How it meets BOLT 2 and BOLT 3
 
-| Requirement | Here |
+The rules a peer can't check (the outcome, the signers' records, joint
+generation and the point check, checking a claim, splices, failing the
+channel, and the nonce rules) are non-normative guidance in BOLT 3. The
+rest are requirements on every node with the option, or permissions this
+design takes.
+
+| What the spec says | Here |
 |---|---|
 | Secrets computable again, from a value the node chooses, fixes when the channel opens, and uses for no other channel | The PRF over c and n (section 3) |
 | Each secret a valid key, unguessable from secrets revealed on any channel, not reused | Section 3, including the zero case |
@@ -729,10 +743,10 @@ here the peer chooses the tweaks, so the loss needs its own analysis. See
 | Check `your_last_per_commitment_secret` for any number, after a restore too, against the point, never by producing the secret | Section 3; with fewer than 2K − 1 signers reachable, the node can't check for now, or for good if too many are lost |
 | The outcome: no smaller group gets a secret and a signature, a revoked broadcast, or leaves the node without a commitment it has not revoked to broadcast | The rules of section 4; every signer records before any release (section 5); one version per output, every signer's statements covering the same outputs (sections 4, 5 and 9); and a signing scheme any K can complete, stated as a requirement on the scheme, which is open (sections 6 and 10) |
 | Each signer's records kept where a restore can't roll them back; a signer that has lost them counts as one that can't sign | Section 8, as a requirement on deployment; detection only as a second line. Section 7 |
-| A splice keeps exactly the same signers, with the same threshold | Section 9: the same signers and the same threshold |
-| No `splice_locked`, and after RBF attempts no `channel_ready`, before final | Section 9 |
+| A splice keeps exactly the same signers, with the same sets of them able to sign | Section 9: the same signers and the same threshold K, in one K-of-N scheme, so the same sets |
+| May wait for final before `splice_locked`, and after RBF attempts before `channel_ready` (a permission) | Section 9 |
 | A node that can't revoke fails the channel, broadcasting the latest commitment it hasn't revoked that enough signers can sign, as `channel_reestablish` allows | Sections 6 and 7 |
-| BOLT 2: keep the claim and check it once able; a multi-signer node may fail the channel and broadcast where it can't check, but not once it has found a claim of a later state true; BOLT 5 points to that | Section 6: it takes the option, keeps and rechecks the claim, broadcasts only what its signers will sign, and nothing once a later state is proven |
+| BOLT 2: keep every claim and check them once able; a node whose signers keep their records where a restore can't roll them back may fail the channel and broadcast where it can't check, but not once it has found a claim of a later state true; BOLT 5 points to that | Section 6: it takes the permission, keeps and rechecks every claim, broadcasts only what its signers will sign, and nothing once a later state is proven |
 | The record of the highest point sent | Not used: where too few signers are reachable to check, BOLT 2's multi-signer option covers the case it serves |
 | Nonce rules for MuSig2, including not using a nonce share for two partial signatures, recording it first, and persisting verification nonces | Section 10, stated as requirements on the signing scheme, which is open; also applied to threshold ECDSA |
 | Feature bits, `channel_type`, and the receiver's rules for the peer's secrets | Not specific to this design: as for any node with the option |
