@@ -344,21 +344,22 @@ received the peer's `commitment_signed` for n + 1:
    then releases its share of s_n, signed.
 
 ```mermaid
+%%{init: {"sequence": {"noteMargin": 20}}}%%
 sequenceDiagram
     participant P as Peer
     participant C as Coordinator
     participant S as Every signer (all N)
     P->>C: commitment_signed for n + 1
     C->>S: commitment n + 1, with the peer's signatures
-    Note over S: 1. Hold: check n + 1 on every live output,<br/>record the version held
+    Note over S: 1. Hold: check n + 1<br/>on every live output,<br/>record the version held
     S->>C: signed hold statements
     C->>S: every signer's hold statement
-    Note over S: 2. Record: same outputs and versions in all?<br/>Then record n as revoked
+    Note over S: 2. Record: same outputs<br/>and versions in all?<br/>Then record n as revoked
     S->>C: signed revocation statements
     C->>S: every signer's revocation statement
-    Note over S: 3. Release: only once all N are in
+    Note over S: 3. Release: only<br/>once all N are in
     S->>C: signed shares of s_n
-    Note over C: any K shares, each checked<br/>against its signed point, give s_n
+    Note over C: any K shares, each<br/>checked against its<br/>signed point, give s_n
     C->>P: revoke_and_ack with s_n
 ```
 
