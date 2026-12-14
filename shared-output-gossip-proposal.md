@@ -109,7 +109,7 @@ Upstream left these as TODOs:
   `reply_channel_range` and `query_short_channel_ids` covering v2 messages.
 - **Test vectors**, for two owners and for more.
 - **Pathfinding for outputs with many owners**, since they are allowed from
-  the start (open question 1).
+  the start (answers 1 to 3).
 
 ## Where the code is today
 
@@ -121,37 +121,64 @@ Upstream left these as TODOs:
 - **privkeyio's Core Lightning** (`privkeyio/lightning` `blake2b-unified`):
   no Gossip V2 code.
 
-## Open questions
+## Answers so far
 
-1. **More than two owners from the first version?** René's view, and this
-   note's: yes. Turning it on later would split the network into nodes that
-   understand shared outputs and nodes that do not. The cost is that
-   pathfinding has to handle them from the start.
-2. **Capacity.** If every owner may advertise up to the output's capacity,
-   the total can exceed what is locked. Require the owners' maximums to add
-   up to no more than the capacity, or leave pathfinders to treat it as
-   shared?
-3. **Graph model.** Should a receiver treat a shared output as one edge with
-   many ends, or as pairs of owners with a shared limit?
-4. **Expiry.** Some shared outputs have a deadline (an Ark round expires).
-   Should the announcement say so?
-5. **Script paths.** Should a verifier be able to tell that an output has no
-   script path? If the announcement leaves out `merkle_root_hash`, it can
-   check that the output key is the internal key tweaked with no script
-   tree (as in BIP 86).
-6. **The tag string** for `MsgHash`.
-7. **How long BOLT 7 gossip stays** during the move to V2.
-8. **Update rate.** An output with many owners has one `channel_update_2`
-   stream per owner, and owners may update often as liquidity moves inside
-   it. Nodes rate-limit updates per channel. Should the limit apply per
-   owner (`scid_endpoint`) or per output, and with what budget?
-9. **Linked owners.** Announcing every owner of an output shows publicly
-   that they share it. Is that an accepted cost of announcing, or should
-   owners be able to announce only part of the list?
-10. **An owner going offline.** The output stays on chain, but what its
-    owners do together inside it (such as moving liquidity) stops. Is an
-    owner's own `channel_update_2` disabling its end enough, or should the
-    announcement be able to say that the output as a whole is stale?
+Agreed between René and this note, as proposals for the maintainers:
+
+1. **More than two owners from the first version:** yes. Turning it on later
+   would split the network into nodes that understand shared outputs and
+   nodes that do not. The cost is that pathfinding has to handle them from
+   the start.
+2. **Capacity:** shared. Each owner advertises at most the output's
+   capacity, and pathfinders treat it as shared between the owners. There is
+   no rule that the owners' maximums add up to it.
+3. **Graph model:** shared. The announcement describes the output once. A
+   receiver that expands it into pairs of owners keeps one shared limit for
+   them, so the output's liquidity is not counted twice.
+4. **Expiry:** an optional, unverified TLV in `channel_announcement_2` gives
+   the output's last block. Pathfinders avoid HTLCs whose `cltv_expiry` goes
+   past it, and nodes may drop the announcement after it. Owners enforce it
+   among themselves.
+5. **Script paths** don't matter to gossip. `merkle_root_hash` is optional
+   and opaque: the verifier checks the key-path aggregate of `bitcoin_keys`,
+   plus the tweak, against the output. The keys are aggregated in a fixed
+   order, sorted as upstream's `MuSig2.KeySort` does.
+6. **Tag string:** `lightning-blake2b`.
+9. **Linked owners:** announcing every owner shows publicly that they share
+   the output. That is the price of announcing; a group that wants privacy
+   stays unannounced.
+
+## Still open
+
+7. **Moving off BOLT 7.** René's proposal: dual announcement once both
+   implementations ship V2, and BOLT 7 relay stops at the later of a height
+   floor (about a month, 4,320 blocks) and 95% of P2WSH channels also
+   announced in V2; channels announced only in BOLT 7 then become
+   effectively private. Open: every node sees a different graph, so who
+   measures the 95%? A height alone would let every node stop at the same
+   block. The length of the transition is the maintainers' choice.
+8. **Update rate.** René's proposal: per owner (`scid_endpoint`), with
+   today's per-direction budget. The announcement comes once, when the
+   output is made, and each owner then publishes its own policy, updated
+   only when that policy changes. Liquidity is never gossiped, and owners
+   that don't route publish nothing. Open: the only limit on owners is the
+   65,535-byte message, about 1,000, so one output with made-up owners would
+   carry that many update streams. An explicit lower cap, or a minimum
+   capacity per owner, would bound it.
+10. **An owner going offline.** René's proposal: the output is disabled only
+    as a whole. That fits an output where every payment updates one state
+    all owners sign. Where the owners have two-party channels inside the
+    output, one owner offline doesn't stop the others, and each owner
+    disabling its own end fits better. Open: which, or both, and who may sign
+    a whole-output disable, since if any owner can, one owner can switch the
+    rest off.
+11. **Naming the next owner in the onion.** A payment names its next hop
+    only by `short_channel_id` ([BOLT #4][bolt4]: "the receiving peer should
+    operate the other end of this channel"), and `next_node_id` exists only
+    in blinded routes. With several owners behind one output, the forwarding
+    owner can't tell which is next. Proposal: an odd TLV in the hop payload
+    giving the next owner's index in `node_ids`, added by senders routing
+    through a shared output. Owners read it; other nodes ignore it.
 
 ## What it leaves room for
 
@@ -202,3 +229,4 @@ Each would be its own design document.
 [tus-regtest]: https://github.com/davelund110/independent-secrets-interop/tree/main/taproot
 [knots487]: https://github.com/bitcoinknots/bitcoin/pull/487
 [blip56]: https://github.com/lightning/blips/pull/56
+[bolt4]: https://github.com/lightning/bolts/blob/master/04-onion-routing.md
