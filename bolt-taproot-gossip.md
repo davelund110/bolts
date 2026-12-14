@@ -1414,13 +1414,60 @@ each owner's capacity separately would see that liquidity several times over.
 
 ### Query Messages
 
-TODO:
-1. new first block height & block range fields in gossip_timestamp_range
-2. add block-height query option (like timestamps query option)
+The query messages of [BOLT #7](07-routing-gossip.md#query-messages) cover the
+messages defined here: `query_channel_range` replies carry block heights for
+`channel_update_2`, and `gossip_timestamp_filter` takes a block height range.
+They name the two ends of a channel as node 1 and node 2; for an output
+announced with `channel_announcement_2`, node 1 and node 2 are the owners at
+index 0 and 1 of its `node_ids`. An output with more than two owners is
+covered by the following requirements.
+
+The receiver of `query_short_channel_ids`, for each `short_channel_id` of an
+output with more than two owners:
+  - if the incoming message does not include `encoded_query_flags`:
+    - MUST reply with the `channel_announcement_2` and the latest
+      `channel_update_2` of every owner, followed by any
+      `node_announcement_2` of every owner.
+  - otherwise:
+    - if bit 1 of `query_flag` is set:
+      - MUST reply with the latest `channel_update_2` of every owner that has
+        sent one.
+    - if bit 3 of `query_flag` is set:
+      - MUST reply with the latest `node_announcement_2` of every owner that
+        has sent one.
+    - MUST ignore bits 2 and 4 of `query_flag`.
+
+The receiver of `query_channel_range`, for each `short_channel_id` of an output
+with more than two owners in its reply:
+  - if it appends `timestamps_blockheights_tlv`:
+    - MUST set `block_height_node_id_1` to the highest `block_height` of the
+      owners' latest `channel_update_2`s, or 0 if no owner has sent one, and
+      `block_height_node_id_2` to 0.
+  - if it appends `checksums_tlv`:
+    - MUST set `checksum_node_id_1` to the CRC32C checksum of the owners'
+      `channel_update_2` checksums, each a big-endian `u32` (0 for an owner
+      with no `channel_update_2`), concatenated in the order of `node_ids`,
+      and `checksum_node_id_2` to 0.
+
+#### Rationale
+
+The replies have room for two ends per channel. Folding every owner into the
+first lets a node see that something changed for a shared output, and then
+fetch all of its owners' updates with bit 1 of `query_flag`.
 
 # Appendix A: Algorithms
 
 ## Partial Signature Calculation
+
+This section describes the two-party flow, with `announcement_signatures_2`.
+The owners of a shared output build the same signature with their own
+protocol: a MuSig2 session over all their keys, where
+
+- `u` is the number of keys in `node_ids` and `bitcoin_keys` together,
+- `pk1..u` is `node_ids` followed by `bitcoin_keys` (or by `taproot_key`
+  when `bitcoin_keys` is absent), sorted with `MuSig2.KeySort`,
+- each owner signs once with each of its keys, and the partial signatures
+  are aggregated with `MuSig2.PartialSigAgg`.
 
 When both nodes have exchanged a `channel_ready` message containing the
 `announcement_node_pubnonce` and `announcement_bitcoin_pubnonce` fields then
