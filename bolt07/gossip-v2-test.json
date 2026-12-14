@@ -1,0 +1,269 @@
+{
+  "comment": "Gossip V2 test vectors for this specification: MsgHash tag prefix \"lightning-blake2b\". Keys and nonces are derived from fixed labels by tools/gossip-v2-vectors.py.",
+  "channel_announcement_2": [
+    {
+      "name": "two-party simple taproot channel",
+      "comment": "N = M = 2. The output key is the BIP 86 tweak of the aggregate funding key, so merkle_root_hash is absent.",
+      "private_keys": {
+        "node alice": "2bd8085f3b34ab6bd48bc8f5ac2e3b8d853e5fbd008dbf326715e76b4601d8bd",
+        "node bob": "6e53c62816556e908af63763284aa67144250956722f0aac6c408e25dd4a06a5",
+        "bitcoin alice": "1860b620838a1081ad4d8f26027457036dc08374285624fbeb0a6ac3a8988cd2",
+        "bitcoin bob": "c8a2f58bc5ebad0b3113ad153aa95f9160688fe125d6bbde6cfa205767704c3d"
+      },
+      "node_ids": [
+        "0223a53d0963a887e7506bf1d08bede49aedff0cd4f748395d7269e843cf6f0f83",
+        "026a149e28ac39aab852197b76046be780bdcc5477ac661bcd9b1b3eee811bf33a"
+      ],
+      "bitcoin_keys": [
+        "03dd8a9dff541cfffee569cf7f7c141b4cca10e41a8ee74e9a38918181127b03b1",
+        "03ebb1d922aed9f719b76fa64e4d2028d8c6623e76c8243cb3fc15c5a25d261162"
+      ],
+      "internal_key": "c1dac3e284ecaffd8d81aeb7df662dd63d75d0bca2bbcc106ed195106e9f44f7",
+      "output_key": "c605dd5346e18e34ef07a22aeb7bdb1e4350c5cd8530b885ae62153b1b45a2cc",
+      "scriptpubkey": "5120c605dd5346e18e34ef07a22aeb7bdb1e4350c5cd8530b885ae62153b1b45a2cc",
+      "signed_range": "04080f07a8000001000006030f424008420223a53d0963a887e7506bf1d08bede49aedff0cd4f748395d7269e843cf6f0f83026a149e28ac39aab852197b76046be780bdcc5477ac661bcd9b1b3eee811bf33a0c4203dd8a9dff541cfffee569cf7f7c141b4cca10e41a8ee74e9a38918181127b03b103ebb1d922aed9f719b76fa64e4d2028d8c6623e76c8243cb3fc15c5a25d26116212225ada33f38d7fa003551aa23e741a58ed19ac4c36225d1bd580bd5804a0d6ad420000",
+      "msg_hash": "4e567f540f5b2bb3121ac9e0000e4aec5efc96ce9f619b3cd185efbeaea81146",
+      "musig2_session": {
+        "u": 4,
+        "sorted_pubkeys": [
+          "0223a53d0963a887e7506bf1d08bede49aedff0cd4f748395d7269e843cf6f0f83",
+          "026a149e28ac39aab852197b76046be780bdcc5477ac661bcd9b1b3eee811bf33a",
+          "03dd8a9dff541cfffee569cf7f7c141b4cca10e41a8ee74e9a38918181127b03b1",
+          "03ebb1d922aed9f719b76fa64e4d2028d8c6623e76c8243cb3fc15c5a25d261162"
+        ],
+        "aggregate_key": "d0efd8053d94c78b8881ce8223533b0aa1b97b5aed0393aff63c383dbb28dc56",
+        "aggnonce": "02920bba4d93a3370cbd5a5be57d332683202ccc697ab612c0807eb1d76271eea703e63da4cef2350c088981cdbade53d8a0a8541085ac65ac2487d871d37fa7d742",
+        "partial_signatures": [
+          {
+            "key": "node alice",
+            "pubkey": "026a149e28ac39aab852197b76046be780bdcc5477ac661bcd9b1b3eee811bf33a",
+            "pubnonce": "0212ea4fc27c9846d20542b86923f3efd423ccec328d103af5327ebe331a3fdade030958c7c06be93c0a2fee9d9f4a71974fae5627f86cc08ab6a5a638206de9d476",
+            "partial_signature": "1a7479f3823d23b349076e9ec974b317b9172979191b700654f490ecaf5eeda3"
+          },
+          {
+            "key": "node bob",
+            "pubkey": "0223a53d0963a887e7506bf1d08bede49aedff0cd4f748395d7269e843cf6f0f83",
+            "pubnonce": "023cd2aecee95c34b765eb3327b4b8cb92de6c8e984607a7f9925e70f0915e964302357a1699f9603cd83dcb7bde48642d4338068732cc33ddfe071901b8914df904",
+            "partial_signature": "1bab4fac8c2e5ae120c7238649a5777a6f97a093ae5f2b618a788156638e14a6"
+          },
+          {
+            "key": "bitcoin alice",
+            "pubkey": "03ebb1d922aed9f719b76fa64e4d2028d8c6623e76c8243cb3fc15c5a25d261162",
+            "pubnonce": "0377a8911cd452fdbdb6d832d18c2e7ea2027c09f30727c64fc7101ab3b241198b03759cf6a0f18004785359542aaa347388c1a5368b0135b050741aec7ff5966ba8",
+            "partial_signature": "0ab8feefa7a3e34522141aefe006a3f1e030c9958849265c65410b9836071f6c"
+          },
+          {
+            "key": "bitcoin bob",
+            "pubkey": "03dd8a9dff541cfffee569cf7f7c141b4cca10e41a8ee74e9a38918181127b03b1",
+            "pubnonce": "02e4d77956aa7738092a5e177bc6dc7a987a9e43fe827264bdebb37c11c635577e02699dcabc00c8872bffecd485568a0df4bd473e7d8f1aec03f3dfc1545dea38bc",
+            "partial_signature": "216f5ff90cc0034ce165f6dac04ff0663d0d0d979306f12e14ec170a572e471d"
+          }
+        ]
+      },
+      "signature": "4ddcf37abc66ad7194c8c7bb2ad1b746aceb93fb48294a2f82fd3d8ebcd9155862482888c2cf65266d48a3efb370beea45eca139e2cab2f2599a34e5a02268d2",
+      "message": "010b04080f07a8000001000006030f424008420223a53d0963a887e7506bf1d08bede49aedff0cd4f748395d7269e843cf6f0f83026a149e28ac39aab852197b76046be780bdcc5477ac661bcd9b1b3eee811bf33a0c4203dd8a9dff541cfffee569cf7f7c141b4cca10e41a8ee74e9a38918181127b03b103ebb1d922aed9f719b76fa64e4d2028d8c6623e76c8243cb3fc15c5a25d26116212225ada33f38d7fa003551aa23e741a58ed19ac4c36225d1bd580bd5804a0d6ad420000f0404ddcf37abc66ad7194c8c7bb2ad1b746aceb93fb48294a2f82fd3d8ebcd9155862482888c2cf65266d48a3efb370beea45eca139e2cab2f2599a34e5a02268d2"
+    },
+    {
+      "name": "shared output, three owners, script tree",
+      "comment": "N = M = 3. The script tree is one leaf, <4032> OP_CHECKSEQUENCEVERIFY OP_DROP <carol's bitcoin key> OP_CHECKSIG, so merkle_root_hash is that leaf's hash. expiry_height is set.",
+      "private_keys": {
+        "node carol": "da66a8e66a18e371fe22f4142d9fc68e8c102c27c6ca26a5c9e57f63b0212a25",
+        "node dave": "badd82e2a3009fa007ba562d14e51c2cd32119fdbdc06707290b81fd71d9ce4a",
+        "node erin": "0aed9b9efc71f24a56875a09964cef7050534698a242b0a7bd55d79180140831",
+        "bitcoin carol": "9d669b35c9e8785de0c7ad4f8711df7bc5d9c9ff6e81972d6d199715becff946",
+        "bitcoin dave": "f814ef62bb45dbd3528321e8026593c80dd8e592b64e4ecaf6fdde2df7209724",
+        "bitcoin erin": "de2b0d0c37264c8d9fcf3d5f393bc1a90a59d1a1367a445e936da4129a5e94a9"
+      },
+      "node_ids": [
+        "02ceeaebec4007aec8dbae41b931fe1a0a095a279f3f535bf2e0355786956cb75e",
+        "0388710fda58122f7f315f6d2b14f16c3d39a2270fad93712599b3989ba5c8f373",
+        "03e70f3401288d40e4e32be6317a4f3e91854559d3de1dbaf0269f3167d8ba3c3c"
+      ],
+      "bitcoin_keys": [
+        "02230809229b2554400262bc8be11a098f26fed2677e6beebb85dfb2c428882d5d",
+        "025a9caea0ef2ace1c3c0d7a9e7267a26de462c83b0e4a60fd7cecb344714dd154",
+        "037fcddde18a65f85da9174704cc1c75e4b42aad96a848ec473204e3c344f9e807"
+      ],
+      "internal_key": "a8c0aa48337a81f34e990450b1d2ed5753ee51bbe6547354923c546d8ddf2ad6",
+      "leaf_script": "02c00fb275207fcddde18a65f85da9174704cc1c75e4b42aad96a848ec473204e3c344f9e807ac",
+      "merkle_root_hash": "b1e27700ac97fd3999f6abf0bc86cba6a3b51381d1168c8f8e19edd50ce7c809",
+      "output_key": "4dab1a16257f8a98f32459f4512ce1373d0fce00305570957ab69ba32da04150",
+      "scriptpubkey": "51204dab1a16257f8a98f32459f4512ce1373d0fce00305570957ab69ba32da04150",
+      "signed_range": "04080f080c000007000106030493e0086302ceeaebec4007aec8dbae41b931fe1a0a095a279f3f535bf2e0355786956cb75e0388710fda58122f7f315f6d2b14f16c3d39a2270fad93712599b3989ba5c8f37303e70f3401288d40e4e32be6317a4f3e91854559d3de1dbaf0269f3167d8ba3c3c0c6302230809229b2554400262bc8be11a098f26fed2677e6beebb85dfb2c428882d5d025a9caea0ef2ace1c3c0d7a9e7267a26de462c83b0e4a60fd7cecb344714dd154037fcddde18a65f85da9174704cc1c75e4b42aad96a848ec473204e3c344f9e8071020b1e27700ac97fd3999f6abf0bc86cba6a3b51381d1168c8f8e19edd50ce7c8091222ae8ce141c43dc191819b57554844b8818dc6f00ea4969f306690f74e58fcfbfa00011404000f6950",
+      "msg_hash": "2654a25c25d5026d8f7d9b8821f849d04f1eecc2fdfa2a57438c71c81184e3a4",
+      "musig2_session": {
+        "u": 6,
+        "sorted_pubkeys": [
+          "02230809229b2554400262bc8be11a098f26fed2677e6beebb85dfb2c428882d5d",
+          "025a9caea0ef2ace1c3c0d7a9e7267a26de462c83b0e4a60fd7cecb344714dd154",
+          "02ceeaebec4007aec8dbae41b931fe1a0a095a279f3f535bf2e0355786956cb75e",
+          "037fcddde18a65f85da9174704cc1c75e4b42aad96a848ec473204e3c344f9e807",
+          "0388710fda58122f7f315f6d2b14f16c3d39a2270fad93712599b3989ba5c8f373",
+          "03e70f3401288d40e4e32be6317a4f3e91854559d3de1dbaf0269f3167d8ba3c3c"
+        ],
+        "aggregate_key": "4b173a53ce1f06e16073487a6a592124bf0c79adcfca9af0016d4e532fbe142e",
+        "aggnonce": "02d1fb908f6785363dd7172c0a03908110dcf8e99e0b42ad07727f941fd09be42803535209f31ccab0f8d7467f1254de097eb813432cd9445a46af05d5ccbab5af39",
+        "partial_signatures": [
+          {
+            "key": "node carol",
+            "pubkey": "02ceeaebec4007aec8dbae41b931fe1a0a095a279f3f535bf2e0355786956cb75e",
+            "pubnonce": "03795bfe221ca8eda620e605f5f560a67367865b07618ef5cc2cae2e8060f92b5b02acb05351b49195753c98abcb269b739115de424462f8b8068f05eb8938e4a17f",
+            "partial_signature": "14932d40f74700d532d1a7a1b9635dbb7e7f857f6930b3f0deb4fa5d7adf5efc"
+          },
+          {
+            "key": "node dave",
+            "pubkey": "0388710fda58122f7f315f6d2b14f16c3d39a2270fad93712599b3989ba5c8f373",
+            "pubnonce": "02a3f930beab89917ff44d04090429730f150c8971247fc637780f01e9b5a5c6fc02393ebb054873b39d716d47dd55a184e1455aecf861b309edb131cbb53898e452",
+            "partial_signature": "2904db10f86fd6a81907f53cb96e1ad2caec769ef54cf4e5f8eef48be8121133"
+          },
+          {
+            "key": "node erin",
+            "pubkey": "03e70f3401288d40e4e32be6317a4f3e91854559d3de1dbaf0269f3167d8ba3c3c",
+            "pubnonce": "03da5493a2dfcc0c90d80dc2eacff236a4eebedc3c1205ed2df2dc55dcd5f0658902f639f21fcd254d3e4d9bf2251e2a55e954151ab20306c67e76d6fd77848b02cd",
+            "partial_signature": "dc5edbd7814cfcc3c339c54677c2274fc5b3ca382f3ec265f94a62d385176fbb"
+          },
+          {
+            "key": "bitcoin carol",
+            "pubkey": "037fcddde18a65f85da9174704cc1c75e4b42aad96a848ec473204e3c344f9e807",
+            "pubnonce": "027008d9bdc6bd8d1a83166e363e11769467fa461ef81018cafefeac70c4567753031561248e7f197117f00e148594bff08411a8882121b74e34f57a736f56768f54",
+            "partial_signature": "3ad752daa2ea75792cc21f716deb340a66bb289effb79139039e69db170ecc87"
+          },
+          {
+            "key": "bitcoin dave",
+            "pubkey": "025a9caea0ef2ace1c3c0d7a9e7267a26de462c83b0e4a60fd7cecb344714dd154",
+            "pubnonce": "0303bee683b23d8f5280604868f224157d86a850331becc16c86aec66368298f28032a3045ab0997d616bf644042a0a58fdfdb1775fd211c77ef8777bb2c109f59e7",
+            "partial_signature": "0715d9a85ba31127caa721f6b07be418da3974c1d5f705c6ff0a3d04c43a0284"
+          },
+          {
+            "key": "bitcoin erin",
+            "pubkey": "02230809229b2554400262bc8be11a098f26fed2677e6beebb85dfb2c428882d5d",
+            "pubnonce": "033f904fdfddb2936299994af62da9838b7d9dea1ef8cb2b36c982330d07d65dee026778c367f3daddb44747d300e742455e499b66306a9688ce0509eab0a15c71b8",
+            "partial_signature": "fa616be8d04843af10dcb92fcfc128f7c5ad65dc35959c2cec1fecaed203f34e"
+          }
+        ]
+      },
+      "signature": "8b6bb0040996d0966eabe6089cb7fe4edf43e51738948cc0b0fe28df27f7c97c56457c953fd99e9117595cbcd8bbe0fba0640fc63a6f5df240122831f4e91fc1",
+      "message": "010b04080f080c000007000106030493e0086302ceeaebec4007aec8dbae41b931fe1a0a095a279f3f535bf2e0355786956cb75e0388710fda58122f7f315f6d2b14f16c3d39a2270fad93712599b3989ba5c8f37303e70f3401288d40e4e32be6317a4f3e91854559d3de1dbaf0269f3167d8ba3c3c0c6302230809229b2554400262bc8be11a098f26fed2677e6beebb85dfb2c428882d5d025a9caea0ef2ace1c3c0d7a9e7267a26de462c83b0e4a60fd7cecb344714dd154037fcddde18a65f85da9174704cc1c75e4b42aad96a848ec473204e3c344f9e8071020b1e27700ac97fd3999f6abf0bc86cba6a3b51381d1168c8f8e19edd50ce7c8091222ae8ce141c43dc191819b57554844b8818dc6f00ea4969f306690f74e58fcfbfa00011404000f6950f0408b6bb0040996d0966eabe6089cb7fe4edf43e51738948cc0b0fe28df27f7c97c56457c953fd99e9117595cbcd8bbe0fba0640fc63a6f5df240122831f4e91fc1"
+    },
+    {
+      "name": "two owners, five funding keys",
+      "comment": "N = 2, M = 5: three parties fund the output without routing through it.",
+      "private_keys": {
+        "node frank": "c36f074016ed02efe3214b729bf425b5bfd94f6c6014822c0eeac2b813558496",
+        "node grace": "d2f9a9f3213396b0d6304caefb984df5a8019c1c795dd32f1696f9fd0bd8f0aa",
+        "bitcoin frank": "371b1c8195cc312df729e46fda331bc346500996534f1df05659e1242ce72f0f",
+        "bitcoin grace": "339b1982fbca432069422adb4c49ddf7fe4da9e2be2fe73cfa3bbae410385cc8",
+        "bitcoin heidi": "6320e931e020cbf9f9983c81165fa1a3061d51eee2344fa146b36225ed1d58e3",
+        "bitcoin ivan": "ee173bdd77b26815c9aadc01a8d2c5232bd08f2f2522e14e4e5cb254aefcade1",
+        "bitcoin judy": "f576ab3811e69a8bfaa8d017fe7f3af95e82c54bb89fe98f6349a11c5ba0dd9c"
+      },
+      "node_ids": [
+        "021da4e6ad475079543458c7b8d85e5b471cf35b160c16af49c57746d9aa2b6904",
+        "02c654688779148f9731a8b0db193a285659b89b5cd9923231822dc4572e09480b"
+      ],
+      "bitcoin_keys": [
+        "026af3ad0061b17b2979a442c7baee0c3f2876e40e3d43e254eb2dc064e44ace10",
+        "02d1ed5bd3a6953b2ef7334160d7f6e52cad1295468e523c2797a1cc006d648cfc",
+        "02da2f52165ea63761f425d3917b3c7dc836fd67fd94ca5fedae16597a90177322",
+        "03163f4bef1c2ea4ebf6bf9350822cc962c16a62eaf6bd71151beb55b71c0f6198",
+        "0371046c024ddd3af040325806ae832594ca6a57b8524f7a821f628ab3c565cc79"
+      ],
+      "internal_key": "dafa81989db27da10d94e8d8e6ac1e1de478162e28a1caf880945e7f40dc8b6d",
+      "output_key": "09ef88f37f56298f3fd913ba6c6c441b5ea1c61fec46ef01d439db2a9057d88b",
+      "scriptpubkey": "512009ef88f37f56298f3fd913ba6c6c441b5ea1c61fec46ef01d439db2a9057d88b",
+      "signed_range": "04080f08700000030000060307a1200842021da4e6ad475079543458c7b8d85e5b471cf35b160c16af49c57746d9aa2b690402c654688779148f9731a8b0db193a285659b89b5cd9923231822dc4572e09480b0ca5026af3ad0061b17b2979a442c7baee0c3f2876e40e3d43e254eb2dc064e44ace1002d1ed5bd3a6953b2ef7334160d7f6e52cad1295468e523c2797a1cc006d648cfc02da2f52165ea63761f425d3917b3c7dc836fd67fd94ca5fedae16597a9017732203163f4bef1c2ea4ebf6bf9350822cc962c16a62eaf6bd71151beb55b71c0f61980371046c024ddd3af040325806ae832594ca6a57b8524f7a821f628ab3c565cc7912228c90a011afe425a18685a2248c23102017e7fc542be60a9dc6c9156a276168d20000",
+      "msg_hash": "52ec495174891a9bd9bee6319f0d196ff947946280612b5b18436a0fac4eaca3",
+      "musig2_session": {
+        "u": 7,
+        "sorted_pubkeys": [
+          "021da4e6ad475079543458c7b8d85e5b471cf35b160c16af49c57746d9aa2b6904",
+          "026af3ad0061b17b2979a442c7baee0c3f2876e40e3d43e254eb2dc064e44ace10",
+          "02c654688779148f9731a8b0db193a285659b89b5cd9923231822dc4572e09480b",
+          "02d1ed5bd3a6953b2ef7334160d7f6e52cad1295468e523c2797a1cc006d648cfc",
+          "02da2f52165ea63761f425d3917b3c7dc836fd67fd94ca5fedae16597a90177322",
+          "03163f4bef1c2ea4ebf6bf9350822cc962c16a62eaf6bd71151beb55b71c0f6198",
+          "0371046c024ddd3af040325806ae832594ca6a57b8524f7a821f628ab3c565cc79"
+        ],
+        "aggregate_key": "711acd48d39be80aeeb138d225db71a8e8fa2276db85946b50a4dcbdbe634365",
+        "aggnonce": "02f86a2e20dd9dce293304f4f6735af71756a8d83897c496c35ab61ee150dd112603bd4d5514bd1e6796f8a7fdb87b397b39b121a552f910b01f12c9eb9202c0da69",
+        "partial_signatures": [
+          {
+            "key": "node frank",
+            "pubkey": "021da4e6ad475079543458c7b8d85e5b471cf35b160c16af49c57746d9aa2b6904",
+            "pubnonce": "02e741e0a45ae29c83ff8072ca36b6ca4cdf1de6542afa91273ac454528f9390b203b2aad65154639361d8c1c9cff89d97e160af6735c1058254ca11196ee46bcdf8",
+            "partial_signature": "13341d1173d28007444b8cf2030d4724f5e722b9a59a420e9b44d96231e24325"
+          },
+          {
+            "key": "node grace",
+            "pubkey": "02c654688779148f9731a8b0db193a285659b89b5cd9923231822dc4572e09480b",
+            "pubnonce": "02a70a7c5a50858ce48a57b7e3ecad22e8917593478342675bf32090b1776da11503fecb312fc598b5a08f2972ce34f83985236fb07b946008548cabdb105a8fad48",
+            "partial_signature": "29fa45680d3adac139c12d188b35d8edfdcce3b0db2e228cbf7cc014fbfa46dd"
+          },
+          {
+            "key": "bitcoin frank",
+            "pubkey": "02da2f52165ea63761f425d3917b3c7dc836fd67fd94ca5fedae16597a90177322",
+            "pubnonce": "038d91a01dc227a02122a69a4ba93dbec1322192db01b5cf4aab556fa67cfaf346030780893e53447a48c49ef2328df1ac1d2d083bdb60aac0fc00f30ff197dc2300",
+            "partial_signature": "7549db7f810b9e285f326391273c333e973f2d7c24668fcd8fb07933f6a958f4"
+          },
+          {
+            "key": "bitcoin grace",
+            "pubkey": "0371046c024ddd3af040325806ae832594ca6a57b8524f7a821f628ab3c565cc79",
+            "pubnonce": "02e6c55073003d6fdffa33dd0313f4c907f9aec55d14094716509a9e7d796b251c0311e3e93107d2a4aa1e5c5110814118bff06d2fdf9cfd0c25d6a8f66d4feaa05f",
+            "partial_signature": "864d41e4b1e1951955f9cc597fe8127eb633137ac458f447018c659287ac139d"
+          },
+          {
+            "key": "bitcoin heidi",
+            "pubkey": "02d1ed5bd3a6953b2ef7334160d7f6e52cad1295468e523c2797a1cc006d648cfc",
+            "pubnonce": "023eb0fbe9bf21dca6164079a116abeed072f808c21ee7fa0d3da62a65264f3398025799f688e7003a5121f3d3a73fbb23c0544be3d2cb1af1120f90262a6a92c290",
+            "partial_signature": "541ff04b8580270c051bd66600b8b6605aedee0372db34c1bc012c20e9d43f6c"
+          },
+          {
+            "key": "bitcoin ivan",
+            "pubkey": "026af3ad0061b17b2979a442c7baee0c3f2876e40e3d43e254eb2dc064e44ace10",
+            "pubnonce": "0266d272e3b956dfc265b19267391dce2b3ee26618b44b7d5df3d05fc859bcba2602fc341f24ac7e1c1d12568bc9306276dcf3badb59436c949545b9b55f95288937",
+            "partial_signature": "f31b062cec0e54a5a7d35e2d86ad8fa6ebcf927a79e427b8b54774b966aa80f1"
+          },
+          {
+            "key": "bitcoin judy",
+            "pubkey": "03163f4bef1c2ea4ebf6bf9350822cc962c16a62eaf6bd71151beb55b71c0f6198",
+            "pubnonce": "03179853da01089f86f152cb28440a3a775dab45375507ac23506c6e54c77163c903d821b307a35bc08a6fcd3bf219f8ae7533c6d22803118fd0cc817760196eb1e0",
+            "partial_signature": "51c21d16ceeadac3ba670fa02a4fc5776235410a42c62946fc531b58c7f96517"
+          }
+        ]
+      },
+      "signature": "8c8c082ca0e0b610e2c2c6a24fca79cc2abcdafcd9cd663d8821b3fdabedaff4d1c2936cf473e47f9a8f2e28e71d715174bb4f1c3a7c2df9d9f57757243d9985",
+      "message": "010b04080f08700000030000060307a1200842021da4e6ad475079543458c7b8d85e5b471cf35b160c16af49c57746d9aa2b690402c654688779148f9731a8b0db193a285659b89b5cd9923231822dc4572e09480b0ca5026af3ad0061b17b2979a442c7baee0c3f2876e40e3d43e254eb2dc064e44ace1002d1ed5bd3a6953b2ef7334160d7f6e52cad1295468e523c2797a1cc006d648cfc02da2f52165ea63761f425d3917b3c7dc836fd67fd94ca5fedae16597a9017732203163f4bef1c2ea4ebf6bf9350822cc962c16a62eaf6bd71151beb55b71c0f61980371046c024ddd3af040325806ae832594ca6a57b8524f7a821f628ab3c565cc7912228c90a011afe425a18685a2248c23102017e7fc542be60a9dc6c9156a276168d20000f0408c8c082ca0e0b610e2c2c6a24fca79cc2abcdafcd9cd663d8821b3fdabedaff4d1c2936cf473e47f9a8f2e28e71d715174bb4f1c3a7c2df9d9f57757243d9985"
+    }
+  ],
+  "channel_update_2": [
+    {
+      "name": "update from the owner at index 2",
+      "comment": "scid_endpoint is the 8-byte short_channel_id followed by tu16 index 2.",
+      "node_id": "03e70f3401288d40e4e32be6317a4f3e91854559d3de1dbaf0269f3167d8ba3c3c",
+      "owner_index": 2,
+      "scid_endpoint": "0f080c000007000102",
+      "signed_range": "02090f080c0000070001020404000f083e0a0200900e040bebc200100201f4120164",
+      "msg_hash": "56a3ab5694445e04c342d09cd948755a5ab89395d4441a2434bc6200bb8f1ed7",
+      "signature": "a9e275e5bb4bdb7279beb1d74e4a9c45da2ad57588e60f6ae0286d3da780d9be4fe03c631a7744baec41462186bf03461dd3528cdcff5d2f9d75d6925182e706",
+      "message": "010f02090f080c0000070001020404000f083e0a0200900e040bebc200100201f4120164f040a9e275e5bb4bdb7279beb1d74e4a9c45da2ad57588e60f6ae0286d3da780d9be4fe03c631a7744baec41462186bf03461dd3528cdcff5d2f9d75d6925182e706"
+    },
+    {
+      "name": "whole-output disable from the owner at index 0",
+      "comment": "Index 0 adds no bytes to scid_endpoint. disable_flags sets incoming, outgoing and whole_output (bits 1, 2 and 3).",
+      "node_id": "02ceeaebec4007aec8dbae41b931fe1a0a095a279f3f535bf2e0355786956cb75e",
+      "owner_index": 0,
+      "scid_endpoint": "0f080c0000070001",
+      "signed_range": "02080f080c00000700010404000f084806010e",
+      "msg_hash": "0b5f69cfc459327e7c058e26c31edfb9255232ace9cfdda2c98a821be2e10123",
+      "signature": "c740d12c1ba2ebfe989f33edd57145fbf73779f80e329be4a8efa6c1cc06c9bcd53d4880e54d94721dcd30c25a3e80f54723d55fff952a4de1d288ccfd1fcb2f",
+      "message": "010f02080f080c00000700010404000f084806010ef040c740d12c1ba2ebfe989f33edd57145fbf73779f80e329be4a8efa6c1cc06c9bcd53d4880e54d94721dcd30c25a3e80f54723d55fff952a4de1d288ccfd1fcb2f"
+    }
+  ],
+  "onion_payload": [
+    {
+      "name": "hop into a shared output",
+      "comment": "amt_to_forward 150000000, outgoing_cltv_value 985300, short_channel_id of the three-owner output, next_owner_index 2.",
+      "payload": "1a020408f0d18004030f08d406080f080c0000070001fd02010102"
+    }
+  ]
+}
