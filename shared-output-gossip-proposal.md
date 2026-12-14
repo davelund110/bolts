@@ -47,8 +47,11 @@ breach is punished.
 
 ## The proposal
 
-One change, in one spec PR: bring Gossip V2 into this specification with
-René's changes in it from the start.
+One change, in one spec PR: take upstream's Gossip V2
+([lightning/bolts#1059][gv2]) as it stands, and add René's changes as a small
+extension on top of it. Kept separate, the extension can follow upstream as
+#1059 is finalized, rather than becoming a copy of it that drifts. It adds
+three things:
 
 - `channel_announcement_2` carries `node_ids` and `bitcoin_keys` as lists
   instead of exactly two of each.
@@ -61,9 +64,10 @@ René's changes in it from the start.
 Every channel then uses the same standard: an ordinary taproot channel is
 the case with two entries, and an output with many owners (an Ark round, a
 liquidity exchange point) uses the same messages. Doing it in one go means
-the network never has two kinds of channel to tell apart. Upstream has
-stalled and nothing deploys Gossip V2 yet, so the format can still be chosen
-freely.
+the network never has two kinds of channel to tell apart. Nothing deploys
+Gossip V2 yet: lnd is building it (its graph database already stores v2
+announcements, but its gossiper doesn't process them), so there is still
+time to shape the extension alongside it.
 
 How a shared output works inside is not part of this proposal. That is
 software only its members run, and different groups can build it
