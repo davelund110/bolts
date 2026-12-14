@@ -86,22 +86,26 @@ P_agg = MuSig2.KeyAgg(MuSig2.KeySort(node_id_1, node_id_2, bitcoin_key_1, bitcoi
 ```
 
 In this case, the `taproot_output_key` is expected to be constructed in one of
-two ways. The first way is as a pure key path spend output as follows:
-
-```
-taproot_output_key = MuSig2.KeyAgg(MuSig2.KeySort(bitcoin_key_1, bitcoin_key_2))
-```
-
-The second way includes a possible tweak:
+two ways. The first way is as a pure key path spend output, either the
+aggregate key itself or the aggregate key with the [BIP 86][bip86-tweak]
+tweak, which commits to no script:
 
 ```
 taproot_internal_key = MuSig2.KeyAgg(MuSig2.KeySort(bitcoin_key_1, bitcoin_key_2))
 
-taproot_output_key = taproot_internal_key + tagged_hash("TapTweak", merkle_root_hash) * G
+taproot_output_key = taproot_internal_key
+  or
+taproot_output_key = taproot_internal_key + tagged_hash("TapTweak", taproot_internal_key) * G
 ```
 
-In the case of Simple Taproot Channels, the `merkle_root_hash` will be equal to
-the serialisation of the `taproot_internal_key`.
+The second way commits to a script tree:
+
+```
+taproot_output_key = taproot_internal_key + tagged_hash("TapTweak", taproot_internal_key || merkle_root_hash) * G
+```
+
+Simple Taproot Channels use the BIP 86 form, so their announcement leaves
+`merkle_root_hash` out.
 
 If the funding output is P2TR, then the verification method used all depends on
 which information is provided in the `channel_announcement_2` message. All of
@@ -128,7 +132,9 @@ the funding output from which the `taproot_output_key` can be extracted.
        ```
        P_agg_out = MuSig2.KeyAgg(MuSig2.KeySort(bitcoin_key_1, bitcoin_key_2))
        ```
-    2. Assert that `P_agg_out` is equal to `taproot_output_key`.
+    2. Assert that `taproot_output_key` is equal to either `P_agg_out` or
+       `P_agg_out + tagged_hash("TapTweak", P_agg_out) * G` (the
+       [BIP 86][bip86-tweak] tweak).
     3. Now, compute the following aggregate 4-of-4 MuSig2 public key:
        ```
        P_agg = MuSig2.KeyAgg(MuSig2.KeySort(node_id_1, node_id_2, bitcoin_key_1, bitcoin_key_2))
@@ -144,7 +150,7 @@ the funding output from which the `taproot_output_key` can be extracted.
        ``` 
     2. The compute the following output public key:
        ```
-       P_output = P_internal + tagged_hash("TapTweak", merkle_root_hash) * G
+       P_output = P_internal + tagged_hash("TapTweak", P_internal || merkle_root_hash) * G
        ```
     3. Assert that `P_output` is equal to `taproot_output_key`.
     4. Now, compute the following aggregate 4-of-4 MuSig2 public key:
@@ -831,7 +837,8 @@ Channel announcement validation:
     - otherwise (P2TR):
         - Let P_internal = KeyAgg(MuSig2.KeySort(`bitcoin_key_1`, `bitcoin_key_2`))
         - if `merkle_root_hash` is not present:
-            - if `taproot_key` != P_internal:
+            - let `p` = `bytes(P_internal)`
+            - if `taproot_key` is neither P_internal nor `P_internal + H("TapTweak", p)*G` (the [BIP 86][bip86-tweak] tweak):
                 - validation fails
         - otherwise:
             - let `p` = `bytes(P_internal)`
@@ -841,6 +848,8 @@ Channel announcement validation:
     - Let P_agg = MuSig2.KeyAgg(MuSig2.KeySort(`node_id_1`, `node_id_2`, `bitcoin_key_1`, `bitcoin_key_2`))
 - otherwise (not both bitcoin_key fields):
     - if either `bitcoin_key_1` or `bitcoin_key_2` are present:
+        - validation fails
+    - if the scriptpubkey is not P2TR:
         - validation fails
     - Let P_agg = MuSig2.KeyAgg(MuSig2.KeySort(`node_id_1`, `node_id_2`, taproot_key))
 - if `signature` is not a valid signature using P_agg over MsgHash("channel_announcement_2", "signature", message)`:
@@ -1316,7 +1325,7 @@ necessary for as an input to the `Musig2.Sign` algorithm. The following members
 of the `Session Context`, which we will call `session_ctx`, can be defined:
 
 - `aggnonce`: `aggnonce`
-- `u`: 2
+- `u`: 4
 - `pk1..u`: [`node_ID_1`, `node_ID_2`, `bitcoin_key_1`, `bitcoin_key_2`]
 - `v`: 0
 - `m`: `msg`
