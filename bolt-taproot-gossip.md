@@ -11,6 +11,7 @@ and that use a pure TLV based structure.
 
 * [Terminology](#terminology)
 * [Taproot Channel Proof and Verification](#taproot-channel-proof-and-verification)
+* [Outputs With More Than Two Owners](#outputs-with-more-than-two-owners)
 * [TLV Based Messages](#tlv-based-messages)
 * [Block-height fields](#block-height-fields)
 * [Bootstrapping Taproot Gossip](#bootstrapping-taproot-gossip)
@@ -40,10 +41,14 @@ and that use a pure TLV based structure.
 
 - `node_1` and `node_2` refer to the two parties involved in opening a channel.
 - `node_ID_1` and `node_ID_2` respectively refer to the public keys that
-  `node_1` and `node_2` use to identify their nodes in the network.
+  `node_1` and `node_2` use to identify their nodes in the network. On the
+  wire they are the two entries of `node_ids`.
 - `bitcoin_key_1` and `bitcoin_key_2` respectively refer to the public keys
   that `node_1` and `node_2` will use for the specific channel being opened.
-  The funding transaction's output will be derived from these two keys.
+  The funding transaction's output will be derived from these two keys. On the
+  wire they are the two entries of `bitcoin_keys`.
+- An _owner_ of an announced output is a node listed in its `node_ids`. A
+  _shared output_ is an announced output with more than two owners.
 
 ## Taproot Channel Proof and Verification
 
@@ -158,6 +163,37 @@ the funding output from which the `taproot_output_key` can be extracted.
        P_agg = MuSig2.KeyAgg(MuSig2.KeySort(node_id_1, node_id_2, bitcoin_key_1, bitcoin_key_2))
        ```
     5. The signature must then be verified against `P_agg`.
+
+## Outputs With More Than Two Owners
+
+A taproot key path is a MuSig2 aggregate of any number of keys, so an output
+funded by more than two parties has the same form as a two-party channel: the
+same 34-byte scriptpubkey, the same verification and the same single BIP-340
+signature. This specification therefore lists the nodes and the funding keys
+of an announced output as `node_ids` and `bitcoin_keys`, two lists of any
+length from two up, and every verification step above applies to them with
+`KeySort` over the whole list:
+
+```
+P_internal = MuSig2.KeyAgg(MuSig2.KeySort(bitcoin_keys...))
+P_agg      = MuSig2.KeyAgg(MuSig2.KeySort(node_ids..., bitcoin_keys...))
+```
+
+The two lists are independent: an output with M funding keys and N owners is
+valid for any N ≥ 2 and M ≥ 2, including M > N, where some parties fund the
+output without routing through it. A two-party channel is the case
+N = M = 2, and carries exactly the information of upstream's `node_id_1`,
+`node_id_2`, `bitcoin_key_1` and `bitcoin_key_2`.
+
+Each owner is identified by its index in `node_ids`: `channel_update_2`
+names the signing owner with it (see
+[`scid_endpoint`](#type-definitions)), and a payment forwarded into a shared
+output names the next owner with it (see
+[BOLT #4](04-onion-routing.md#payload-format)).
+
+How the owners use a shared output among themselves, including how they
+collect the signature for its announcement, is outside this specification.
+For two owners, the `announcement_signatures_2` flow below applies.
 
 ## TLV Based Messages
 
@@ -277,6 +313,10 @@ The following convenient types are defined:
 * `partial_signature`: a 32-byte partial MuSig2 signature as defined
   in [BIP-MuSig2][bip-musig2].
 * `public_nonce`: a 66-byte public nonce as defined in [BIP-MuSig2][bip-musig2].
+* `scid_endpoint`: 8 to 10 bytes, an 8-byte `short_channel_id` followed by a
+  `tu16` index into the `node_ids` of the `channel_announcement_2` for that
+  `short_channel_id`. The index of the first owner is 0, so its
+  `scid_endpoint` is the 8-byte `short_channel_id` alone.
 * `utf8`: a byte as part of a UTF-8 string. A writer MUST ensure an array of
   these is a valid UTF-8 string, a reader MAY reject any messages containing an
   array of these which is not a valid UTF-8 string.
@@ -702,18 +742,12 @@ announced its fee levels and expiry, using `channel_update_2`.
     1. type: 6 (`capacity_satoshis`)
     2. data:
         * [`tu64`:`capacity_satoshis`]
-    1. type: 8 (`node_id_1`)
+    1. type: 8 (`node_ids`)
     2. data:
-        * [`point`:`node_id_1`]
-    1. type: 10 (`node_id_2`)
+        * [`...*point`:`node_ids`]
+    1. type: 12 (`bitcoin_keys`)
     2. data:
-        * [`point`:`node_id_2`]
-    1. type: 12 (`bitcoin_key_1`)
-    2. data:
-        * [`point`:`bitcoin_key_1`]
-    1. type: 14 (`bitcoin_key_2`)
-    2. data:
-        * [`point`:`bitcoin_key_2`]
+        * [`...*point`:`bitcoin_keys`]
     1. type: 16 (`merkle_root_hash`)
     2. data:
         * [`sha256`:`hash`]
@@ -721,6 +755,12 @@ announced its fee levels and expiry, using `channel_update_2`.
     2. data:
         * [`sha256`:`txid`]
         * [`u16`:`index`]
+    1. type: 20 (`expiry_height`)
+    2. data:
+        * [`u32`:`expiry_height`]
+    1. type: 22 (`proof_type`)
+    2. data:
+        * [`tu16`:`proof_type`]
     1. type: 240 (`signature`)
     2. data:
         * [`bip340sig`:`sig`]
@@ -736,12 +776,23 @@ announced its fee levels and expiry, using `channel_update_2`.
 - `capacity_satoshis`: the capacity of the channel in satoshis. This must be
   less than or equal to the value of the output identified by the `outpoint`
   and `short_channel_id` fields.
-- `node_id_1` and `node_id_2`: the public keys of the two nodes involved in the
-  channel.
-- `bitcoin_key_1` and `bitcoin_key_2`: optional public keys used to derive the
-  funding transaction's output.
+- `node_ids`: the public keys of the output's owners, at least two, sorted
+  in ascending lexicographic order. An owner's index in this list identifies
+  it in `channel_update_2` and in payments forwarded into the output. For a
+  two-party channel the entries are `node_id_1` and `node_id_2`.
+- `bitcoin_keys`: optional public keys used to derive the funding
+  transaction's output, at least two. For a two-party channel the entries are
+  `bitcoin_key_1` and `bitcoin_key_2`.
 - `merkle_root_hash`: an optional hash to use as the merkle root hash when
   deriving the tweak to apply to the internal key in the case of a P2TR channel.
+  It is opaque to the verifier, which only applies it in the tweak.
+- `expiry_height`: an optional, unverified last block height for the output,
+  for outputs that the owners must spend by a deadline. The owners enforce it
+  among themselves.
+- `proof_type`: how the `signature` proves control of the output. Absent or
+  `0` means the verification described in this document, which needs a key
+  path that the announcing keys can spend. Other values are reserved for
+  methods defined later, each with its own fields.
 - `signature`: a BIP 340 signature over the serialisation of the fields in the
   message's signed range. The public key that the signature should be verified
   against depends on the channel type along with which other fields in the
@@ -764,23 +815,37 @@ The sender:
 - MUST set `capacity_satoshis` to the capacity of the channel in satoshis. This
   must be less than or equal to the value of the output identified by the
   `outpoint` and `short_channel_id` fields.
-- MUST set `node_id_1` and `node_id_2` to the public keys of the two nodes
-  operating the channel, such that `node_id_1` is the lexicographically-lesser
-  of the two compressed keys sorted in ascending lexicographic order.
-- If the channel being announced is a P2WSH type, then the `bitcoin_key_1` and
-  `bitcoin_key_2` fields MUST be set and the `merkle_root_hash` field MUST NOT
-  be set. See [Partial Signature Calculation](#partial-signature-calculation)
+- MUST set `node_ids` to the public keys of the nodes operating the output, at
+  least two, without duplicates, in ascending lexicographic order of the
+  compressed keys. For a two-party channel, the first entry is `node_id_1`,
+  the lexicographically-lesser key.
+- MUST NOT change `node_ids` for as long as the output is unspent.
+- If `bitcoin_keys` is set:
+    - MUST set it to every key aggregated into the output's internal key, at
+      least two, in the order that `MuSig2.KeySort` gives them.
+- If the channel being announced is a P2WSH type, then `node_ids` and
+  `bitcoin_keys` MUST each hold exactly two keys and the `merkle_root_hash`
+  field MUST NOT be set. See
+  [Partial Signature Calculation](#partial-signature-calculation)
   for details on how to compute the `signature` field in this scenario.
-- If the channel being announced is a P2TR type, then the `bitcoin_key_1`,
-  `bitcoin_key_2` and `merkle_root_hash` fields are optional and the `signature`
+- If the channel being announced is a P2TR type, then the `bitcoin_keys` and
+  `merkle_root_hash` fields are optional and the `signature`
   construction depends on how these fields are set and how `P_agg` has been
   derived. See [Partial Signature Calculation](#partial-signature-calculation)
   for details on how to compute the `signature` field in this scenario.
+- If `node_ids` holds more than two keys:
+    - MUST set `capacity_satoshis` to at least 40,000.
+- MUST NOT list more keys in `node_ids` and `bitcoin_keys` together than fit in
+  one message: with 33 bytes per key, about 1,000 in all.
+- MAY set `expiry_height` to the last block height at which the owners will
+  keep the output unspent.
+- MUST NOT set `proof_type` to a value other than `0`, unless a method for
+  that value has been defined.
 - The `signature` will always be over the serialised signed-range fields of the
   message.
 
 The receiver:
-- if `short_channel_id`, `outpoint`, `capacity_satoshis`, `node_id_1`, `node_id_2` or `signature` are missing:
+- if `short_channel_id`, `outpoint`, `capacity_satoshis`, `node_ids` or `signature` are missing:
     - SHOULD send a `warning`.
     - MAY close the connection.
     - MUST ignore the message.
@@ -794,6 +859,17 @@ The receiver:
     - MAY send a `warning`.
     - MUST ignore the message.
     - SHOULD NOT close the connection.
+- if the length of `node_ids` or `bitcoin_keys` is not a multiple of 33, OR
+  either holds fewer than two keys, OR `node_ids` is not in strictly
+  ascending lexicographic order:
+    - SHOULD send a `warning`.
+    - MAY close the connection.
+    - MUST ignore the message.
+- if `node_ids` holds more than two keys and `capacity_satoshis` is less than
+  40,000:
+    - MUST ignore the message.
+- if `proof_type` is set to a value other than `0` that it does not know:
+    - MUST ignore the message.
 - if the output amount is less than `capacity_satoshis`:
     - SHOULD send a `warning`.
     - MAY close the connection.
@@ -806,36 +882,39 @@ The receiver:
     - SHOULD send a `warning`.
     - MAY close the connection.
     - MUST ignore the message.
-- if `node_id_1` OR `node_id_2` are blacklisted:
+- if any key in `node_ids` is blacklisted:
     - SHOULD ignore the message.
 - otherwise:
     - if the transaction referred to was NOT previously announced as a channel:
         - SHOULD queue the message for rebroadcasting.
           - MAY choose NOT to for messages longer than the minimum expected length.
           - if it has previously received a valid `channel_announcement_2`, for
-            the same transaction, in the same block, but for a different
-            `node_id_1` or `node_id_2`:
-              - SHOULD blacklist the previous message's `node_id_1` and `node_id_2`,
-                as well as this `node_id_1` and `node_id_2` AND forget any channels
+            the same transaction, in the same block, but for different
+            `node_ids`:
+              - SHOULD blacklist the previous message's `node_ids`,
+                as well as this `node_ids` AND forget any channels
                 connected to them.
     - otherwise:
         - SHOULD store this `channel_announcement`.
 - Once this announced output has been spent OR reorganized out:
     - SHOULD forget a channel after a 72-block delay.
+- if `expiry_height` is set:
+    - MAY forget the channel once the best block height is above
+      `expiry_height`.
 
 Channel announcement validation:
 - If the output scriptpubkey is neither P2WSH (i.e. 0x00 0x20 [32 bytes]) nor P2TR (i.e. 0x51 0x20 [32 bytes]):
     - validation fails.
 - If the scriptpubkey is P2TR:
     - Let `taproot_key` be the x-only key formed by the last 32 bytes of the scriptpubkey.
-- if both `bitcoin_key_1` and `bitcoin_key_2` are present:
+- if `bitcoin_keys` is present:
     - If the scriptpubkey is a P2WSH:
-        - if `merkle_root_hash` is present:
+        - if `merkle_root_hash` is present, OR `node_ids` or `bitcoin_keys` does not hold exactly two keys:
             - validation fails.
-        - if the last 32 bytes of the scriptpubkey do not match the SHA256 of `2 <lesser_bitcoin_key> <greater_bitcoin_key> 2 OP_CHECKMULTISIG` (where lesser and greater are the `bitcoin_key_1` and `bitcoin_key_2` ordered as defined in [BOLT 3](03-transactions.md#funding-transaction-output)):
+        - if the last 32 bytes of the scriptpubkey do not match the SHA256 of `2 <lesser_bitcoin_key> <greater_bitcoin_key> 2 OP_CHECKMULTISIG` (where lesser and greater are the two `bitcoin_keys` ordered as defined in [BOLT 3](03-transactions.md#funding-transaction-output)):
             - validation fails
     - otherwise (P2TR):
-        - Let P_internal = KeyAgg(MuSig2.KeySort(`bitcoin_key_1`, `bitcoin_key_2`))
+        - Let P_internal = KeyAgg(MuSig2.KeySort(`bitcoin_keys`))
         - if `merkle_root_hash` is not present:
             - let `p` = `bytes(P_internal)`
             - if `taproot_key` is neither P_internal nor `P_internal + H("TapTweak", p)*G` (the [BIP 86][bip86-tweak] tweak):
@@ -845,13 +924,11 @@ Channel announcement validation:
             - let `t = H("TapTweak", p || merkle_root_hash)` where `H` is the BIP340 tagged hash function defined in [BOLT #12][bolt-12]
             - if `taproot_key != P_internal + t*G`:
                 - validation fails
-    - Let P_agg = MuSig2.KeyAgg(MuSig2.KeySort(`node_id_1`, `node_id_2`, `bitcoin_key_1`, `bitcoin_key_2`))
-- otherwise (not both bitcoin_key fields):
-    - if either `bitcoin_key_1` or `bitcoin_key_2` are present:
-        - validation fails
+    - Let P_agg = MuSig2.KeyAgg(MuSig2.KeySort(`node_ids`, `bitcoin_keys`))
+- otherwise (no `bitcoin_keys`):
     - if the scriptpubkey is not P2TR:
         - validation fails
-    - Let P_agg = MuSig2.KeyAgg(MuSig2.KeySort(`node_id_1`, `node_id_2`, taproot_key))
+    - Let P_agg = MuSig2.KeyAgg(MuSig2.KeySort(`node_ids`, taproot_key))
 - if `signature` is not a valid signature using P_agg over MsgHash("channel_announcement_2", "signature", message)`:
     - validation fails
 
@@ -862,7 +939,34 @@ message:
 
 | `channel_announcement_2` TLV Type  | Default Value                                                      | Comment                                                                                     |
 |------------------------------------|--------------------------------------------------------------------|---------------------------------------------------------------------------------------------|
-| 0  (`chain_hash`)                  | `6fe28c0ab6f1b372c1a6a246ae63f74f931e8365e15a089c68d6190000000000` | The hash of the genesis block of the mainnet Bitcoin blockchain.                            | 
+| 0  (`chain_hash`)                  | `6fe28c0ab6f1b372c1a6a246ae63f74f931e8365e15a089c68d6190000000000` | The hash of the genesis block of the mainnet Bitcoin blockchain.                            |
+| 22 (`proof_type`)                  | 0                                                                  | The verification described in this document.                                               |
+
+#### Rationale
+
+`bitcoin_keys` lists every key aggregated into the internal key, because
+`KeyAgg` derives each key's coefficient from a commitment to the whole set: a
+verifier given only some of them cannot recompute the internal key.
+
+The verification method used to be inferred from which fields are present,
+which leaves no room for a method that cannot be told apart that way, such as
+an SPV proof or a proof through the script path. `proof_type` names the method
+instead, at no cost to existing announcements, where it is absent. Every
+announcement verified as described here needs a key path the announcing keys
+can spend; an output whose internal key is a NUMS point needs a different
+`proof_type`.
+
+A shared output must hold at least 40,000 satoshis. The minimum is per output
+rather than per owner: each owner's `channel_update_2`s are rate-limited
+already (see [Rate Limiting](#rate-limiting)), nodes may deprioritise outputs
+that look like spam, and a minimum per owner would keep outputs with many
+small holdings from being announced. One output can still carry an update
+stream for each of up to about 1,000 owners.
+
+`expiry_height` cannot be verified, since the deadline usually lies in a
+script path that the announcement does not reveal. It tells pathfinders which
+HTLCs to keep away from the output, and lets nodes drop the announcement
+early; an output spent before then is forgotten as usual.
 
 
 ### The `node_announcement_2` Message
@@ -954,8 +1058,8 @@ The following subtypes are defined:
   `node_announcement_2` messages.
 - `node_id` is the public key associated with this node. It must match a node ID
   that has previously been announced in the `node_id_1` or `node_id_2` fields of
-  a `channel_announcement` or `channel_announcement_2` message for a channel
-  that is still open.
+  a `channel_announcement`, or in the `node_ids` of a `channel_announcement_2`,
+  for a channel that is still open.
 - `rgb_color` is an optional field that a node may use to assign itself a color.
 - `alias` is an optional field that a node may use to assign itself an alias
   that can then be used for a nicer UX on intelligence services. If this field
