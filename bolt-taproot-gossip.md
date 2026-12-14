@@ -1160,12 +1160,11 @@ The security considerations for node aliases mentioned in
 ### The `channel_update_2` Message
 
 After a channel has been initially announced via `channel_announcement_2`, each
-side independently announces the fees and minimum expiry delta it requires to
-relay HTLCs through this channel. Each identifies the channel by reusing the
-[`sciddir_or_pubkey`][bolt-1-types] type (constrained to the `sciddir` form),
-which packs the 8-byte channel id together with a one-byte direction tag that
-indicates which end of the channel sent the update. A node can do this
-multiple times, in order to change fees.
+owner independently announces the fees and minimum expiry delta it requires to
+relay HTLCs through this channel. Each identifies the channel and itself with a
+[`scid_endpoint`](#type-definitions): the 8-byte channel id followed by the
+owner's index in the announcement's `node_ids`. A node can do this multiple
+times, in order to change fees.
 
 1. type: 271 (`channel_update_2`)
 2. data:
@@ -1176,9 +1175,9 @@ multiple times, in order to change fees.
     1. type: 0 (`chain_hash`)
     2. data:
         * [`chain_hash`:`chain_hash`]
-    1. type: 2 (`short_channel_id`)
+    1. type: 2 (`scid_endpoint`)
     2. data:
-        * [`sciddir_or_pubkey`:`short_channel_id`]
+        * [`scid_endpoint`:`scid_endpoint`]
     1. type: 4 (`block_height`)
     2. data:
         * [`u32`:`block_height`]
@@ -1215,29 +1214,35 @@ The `disable_flags` bitfield is used to indicate that the channel is either
 temporarily or permanently disabled. The following table specifies the meaning
 of the individual bits:
 
-| Bit Position | Name        | Meaning                                               |
-|--------------|-------------|-------------------------------------------------------|
-| 0            | `permanant` | The disable update is permanent (otherwise temporary) |
-| 1            | `incoming`  | The node can't receive via this channel               |
-| 2            | `outgoing`  | The node can't forward or send via this channel       |
+| Bit Position | Name           | Meaning                                               |
+|--------------|----------------|-------------------------------------------------------|
+| 0            | `permanant`    | The disable update is permanent (otherwise temporary) |
+| 1            | `incoming`     | The node can't receive via this channel               |
+| 2            | `outgoing`     | The node can't forward or send via this channel       |
+| 3            | `whole_output` | No owner can route through this output                |
 
 Both the `incoming` and `outgoing` bit can be set to indicate that the channel
 peer is offline.
 
 If the `permanant` bit is set, then the channel can be considered closed.
 
+The `whole_output` bit lets any owner of a shared output disable it for every
+owner, for example when the owners can only route together and one of them
+is offline. The output counts as disabled while any owner's latest
+`channel_update_2` has the bit set.
+
 #### Message Field Descriptions
 
 - The `chain_hash` is used to identify the blockchain containing the channel
   being referred to.
-- `short_channel_id` is a [`sciddir_or_pubkey`][bolt-1-types] in the `sciddir`
-  form (the `pubkey` form MUST NOT be used). It is the 9-byte concatenation of
-  a direction byte and the 8-byte channel id from the corresponding
-  `channel_announcement_2`: the direction byte is `0` when the update is from
-  `node_id_1` and `1` when from `node_id_2`. If the channel is unannounced,
-  the channel id portion may be set to an agreed-upon alias.
+- `scid_endpoint` is the 8-byte channel id from the corresponding
+  `channel_announcement_2`, followed by the sending owner's index in its
+  `node_ids` as a `tu16`. For a two-party channel the index is `0` when the
+  update is from `node_id_1` and `1` when from `node_id_2`. If the channel is
+  unannounced, the channel id portion may be set to an agreed-upon alias.
 - `block_height` is the timestamp associated with the message. A node may not
-  send two `channel_update` messages with the same `block_height`. The
+  send two `channel_update_2` messages with the same `block_height` for the
+  same `scid_endpoint`. The
   `block_height` must also be greater than or equal to the block height
   indicated by the `short_channel_id` used in the `channel_announcement_2`,
   must not be less than
@@ -1254,8 +1259,9 @@ If the `permanant` bit is set, then the channel can be considered closed.
 - `htlc_maximum_msat` is the maximum value the node will send through this
   channel for a single HTLC.
     - MUST be less than or equal to the channel capacity
-    - MUST be less than or equal to the `max_htlc_value_in_flight_msat` it
-      received from the peer in the `open_channel` message.
+    - For a two-party channel, MUST be less than or equal to the
+      `max_htlc_value_in_flight_msat` it received from the peer in the
+      `open_channel` message.
 - `fee_base_msat` is the **outbound** base fee (in millisatoshis) that the node
   will charge for forwarding an HTLC out via this channel.
 - `fee_proportional_millionths` is the **outbound** amount (in millionths of a
@@ -1309,23 +1315,23 @@ The origin node:
       desired.
 - MUST use the `channel_update_2` message to communicate channel parameters of a
   any channel advertised via `channel_announcement_2`.
-- MUST NOT send a created `channel_update_2` before `channel_ready` has been
-  received.
-- MUST encode `short_channel_id` in the `sciddir` form of
-  [`sciddir_or_pubkey`][bolt-1-types] (the `pubkey` form MUST NOT be used).
-- MUST set the `short_channel_id` direction byte to `0` if it is `node_id_1`
-  in the corresponding `channel_announcement_2`, or to `1` if it is `node_id_2`.
+- For a two-party channel, MUST NOT send a created `channel_update_2` before
+  `channel_ready` has been received.
+- MUST set the index in `scid_endpoint` to its own index in the `node_ids` of
+  the corresponding `channel_announcement_2`.
+- MUST NOT set the `whole_output` bit of `disable_flags` unless the output has
+  more than two owners.
 - For an unannounced channel (i.e. one where `announcement_signatures_2` has
   not been exchanged):
     - MAY create a `channel_update_2` to communicate the channel parameters to
       the channel peer.
-    - MUST set the channel-id portion of `short_channel_id` to either an
+    - MUST set the channel-id portion of `scid_endpoint` to either an
       `alias` it has received from the peer, or the real channel
       `short_channel_id`.
     - MUST NOT forward such a `channel_update_2` to other peers, for privacy
       reasons.
 - For announced channels:
-    - MUST set `chain_hash` AND the channel-id portion of `short_channel_id`
+    - MUST set `chain_hash` AND the channel-id portion of `scid_endpoint`
       to match the 32-byte hash AND 8-byte channel ID that uniquely identifies
       the channel specified in the `channel_announcement_2` message.
 - MUST set `signature` to a valid [BIP340][bip-340] signature for its own
@@ -1339,25 +1345,30 @@ The origin node:
 
 The receiving node:
 
-- If `short_channel_id`, `block_height` or `signature` fields are missing:
+- If `scid_endpoint`, `block_height` or `signature` fields are missing:
     - SHOULD send a `warning`.
     - MAY close the connection.
     - MUST ignore the message.
-- If `short_channel_id` is not in the `sciddir` form (i.e. its first byte is
-  neither `0` nor `1`):
+- If `scid_endpoint` is shorter than 8 or longer than 10 bytes, or its index
+  is not minimally encoded:
     - SHOULD send a `warning`.
     - MAY close the connection.
     - MUST ignore the message.
-- Let `signing_node_id` be `node_id_1` if the `short_channel_id` direction
-  byte is `0`, and `node_id_2` otherwise.
-- If the channel-id portion of `short_channel_id` does NOT match a previous
+- If the channel is announced and the index in `scid_endpoint` is not less
+  than the number of keys in its `node_ids`:
+    - MUST ignore the message.
+- Let `signing_node_id` be the entry of `node_ids` at the index in
+  `scid_endpoint`. For a channel announced with `channel_announcement`, or an
+  unannounced channel, it is `node_id_1` if the index is `0` and `node_id_2`
+  otherwise.
+- If the channel-id portion of `scid_endpoint` does NOT match a previous
   `channel_announcement_2` or `channel_announcement`, OR if the channel has
   been closed in the meantime:
     - MUST ignore `channel_update_2`s that do NOT correspond to one of its own
       channels.
 - SHOULD accept `channel_update_2`s for its own channels (even if non-public),
   in order to learn the associated origin nodes' forwarding parameters.
-- if the channel-id portion of `short_channel_id` has a block height below the
+- if the channel-id portion of `scid_endpoint` has a block height below the
   [BLAKE2b activation height](07-routing-gossip.md#the-blake2b-activation-height)
   for the chain:
     - MUST treat the channel as unannounced: MAY use an update sent by its own
@@ -1371,6 +1382,35 @@ The receiving node:
   `current_block_height − max_backdate_blocks` (see
   [Rate Limiting](#rate-limiting)):
     - SHOULD ignore the message.
+- if `block_height` is not greater than that of the last `channel_update_2` it
+  received for the same `scid_endpoint`:
+    - SHOULD ignore the message.
+- if the `whole_output` bit of `disable_flags` is set and the output has two
+  owners:
+    - MUST ignore the bit.
+
+#### Routing Through Shared Outputs
+
+A node choosing a route:
+  - MUST NOT route through an output while the latest `channel_update_2` of
+    any of its owners has the `whole_output` bit set.
+  - MUST treat a shared output's `capacity_satoshis` as one limit shared by
+    all of its owners, not as a separate capacity for each owner.
+  - if it models a shared output as pairs of owners:
+    - MUST apply that one limit to all the pairs together.
+  - if the output's announcement sets `expiry_height`:
+    - SHOULD NOT route an HTLC through it whose `cltv_expiry` is above
+      `expiry_height`.
+  - when the next hop goes into a shared output:
+    - MUST set `next_owner_index` in that hop's payload (see
+      [BOLT #4](04-onion-routing.md#payload-format)).
+
+##### Rationale
+
+Each owner of a shared output may advertise up to the output's whole
+capacity, since the owners would otherwise have to agree on every update and
+the liquidity among them changes without gossip. A route finder that counted
+each owner's capacity separately would see that liquidity several times over.
 
 ### Query Messages
 
