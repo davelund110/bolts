@@ -111,6 +111,13 @@ Upstream left these as TODOs:
 - **Pathfinding for outputs with many owners**, since they are allowed from
   the start (answers 1 to 3).
 
+And for the extension itself:
+
+- **BOLT 4:** `next_owner_index` and the amendment to the outgoing-channel
+  sentence (answer 11).
+- **The whole-output disable bit** in `disable_flags` (answer 10), and the
+  expiry TLV (answer 4).
+
 ## Where the code is today
 
 - **Lightning Fork** (`paulscode/lightning-fork` `blake2b`): has upstream
@@ -121,7 +128,7 @@ Upstream left these as TODOs:
 - **privkeyio's Core Lightning** (`privkeyio/lightning` `blake2b-unified`):
   no Gossip V2 code.
 
-## Answers so far
+## Answers
 
 Agreed between René and this note, as proposals for the maintainers:
 
@@ -144,41 +151,61 @@ Agreed between René and this note, as proposals for the maintainers:
    plus the tweak, against the output. The keys are aggregated in a fixed
    order, sorted as upstream's `MuSig2.KeySort` does.
 6. **Tag string:** `lightning-blake2b`.
+7. **Moving off BOLT 7:** dual announcement once both implementations ship
+   V2. BOLT 7 relay stops at a fixed height that the maintainers set in a
+   release, at least 4,320 blocks after the second implementation ships V2.
+   There is no threshold such as a share of channels already in V2: every
+   node sees a different graph, so a measured threshold would switch nodes
+   at different times, while a height switches them all at the same block.
+   Channels announced only in BOLT 7 then become effectively private.
+8. **Update rate:** per owner (`scid_endpoint`), with today's per-direction
+   budget. The announcement comes once, when the output is made, and each
+   owner then publishes its own policy, updated only when that policy
+   changes. Liquidity is never gossiped, and owners that don't route publish
+   nothing. A shared output must hold at least 40,000 sat in total, a number
+   for the maintainers to tune. The 65,535-byte message limit allows about
+   1,000 owners per `channel_announcement_2`; one output can therefore carry
+   up to that many update streams, each rate-limited, and nodes may
+   deprioritize outputs that look like spam. A minimum per owner was
+   considered and left out: it is hard to calibrate, and it would keep Ark
+   rounds with small per-user balances from being announced.
 9. **Linked owners:** announcing every owner shows publicly that they share
    the output. That is the price of announcing; a group that wants privacy
    stays unannounced.
-
-## Still open
-
-7. **Moving off BOLT 7.** René's proposal: dual announcement once both
-   implementations ship V2, and BOLT 7 relay stops at the later of a height
-   floor (about a month, 4,320 blocks) and 95% of P2WSH channels also
-   announced in V2; channels announced only in BOLT 7 then become
-   effectively private. Open: every node sees a different graph, so who
-   measures the 95%? A height alone would let every node stop at the same
-   block. The length of the transition is the maintainers' choice.
-8. **Update rate.** René's proposal: per owner (`scid_endpoint`), with
-   today's per-direction budget. The announcement comes once, when the
-   output is made, and each owner then publishes its own policy, updated
-   only when that policy changes. Liquidity is never gossiped, and owners
-   that don't route publish nothing. Open: the only limit on owners is the
-   65,535-byte message, about 1,000, so one output with made-up owners would
-   carry that many update streams. An explicit lower cap, or a minimum
-   capacity per owner, would bound it.
-10. **An owner going offline.** René's proposal: the output is disabled only
-    as a whole. That fits an output where every payment updates one state
-    all owners sign. Where the owners have two-party channels inside the
-    output, one owner offline doesn't stop the others, and each owner
-    disabling its own end fits better. Open: which, or both, and who may sign
-    a whole-output disable, since if any owner can, one owner can switch the
-    rest off.
-11. **Naming the next owner in the onion.** A payment names its next hop
-    only by `short_channel_id` ([BOLT #4][bolt4]: "the receiving peer should
+10. **An owner going offline:** both. Each owner can disable its own end, and
+    any owner can disable the whole output with a new bit in
+    `channel_update_2`'s `disable_flags`. The output counts as disabled while
+    any owner's latest `channel_update_2` has the bit set, and comes back
+    when that owner sends an update with it cleared. In an output where every
+    payment updates one state all owners sign, this grants nothing new, since
+    any owner can already halt it by going offline. Where the owners have
+    two-party channels inside, they chose each other, and abuse is theirs to
+    settle.
+11. **Naming the next owner in the onion:** a payment names its next hop only
+    by `short_channel_id` ([BOLT #4][bolt4]: "the receiving peer should
     operate the other end of this channel"), and `next_node_id` exists only
-    in blinded routes. With several owners behind one output, the forwarding
-    owner can't tell which is next. Proposal: an odd TLV in the hop payload
-    giving the next owner's index in `node_ids`, added by senders routing
-    through a shared output. Owners read it; other nodes ignore it.
+    in blinded routes, so behind a shared output the forwarding owner can't
+    tell which owner is next. A new odd TLV in the hop payload,
+    `next_owner_index` (`tu16`, an index into `node_ids`), names it:
+    - It is odd, since only the output's owners read it, but a sender MUST
+      include it when the hop goes into a shared output with more than two
+      owners, and MUST omit it for two owners, where the other end is
+      implied.
+    - A missing, out-of-range or self index fails with
+      `invalid_onion_payload`.
+    - BOLT 4's sentence above needs a matching amendment.
+
+    Presenting the output as one virtual node would avoid the TLV, but that
+    node would need a key every owner can decrypt with, which is exactly the
+    shared secret to avoid.
+
+## Notes for the spec text
+
+- The `bitcoin_keys` are aggregated for MuSig2 in a fixed order, sorted as
+  upstream's `MuSig2.KeySort` does. Without a fixed order, valid outputs
+  fail verification.
+- The owner limit that follows from the 65,535-byte message size, about
+  1,000 per `channel_announcement_2`, is stated explicitly.
 
 ## What it leaves room for
 
