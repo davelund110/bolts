@@ -74,14 +74,18 @@ differently.
 - **Public taproot channels.** They use less block space, and a cooperative
   close is a single key-path spend, like any other P2TR output (though an
   announced channel is known to be one).
-- **Public k-of-n routing nodes.** A k-of-n node can already route with
-  P2WSH channels, but splitting an ECDSA signature across signers is hard.
-  With taproot channels each signature is Schnorr, where threshold signing
-  is much simpler (MuSig2, FROST). `option_independent_secrets`
-  ([bolts#17][bolts17]) already works with taproot channel types; this
-  change lets those channels route publicly.
 - **Shared outputs.** Several operators can pool capital in one output,
   route through it, and prove its size and membership publicly.
+
+k-of-n routing nodes don't depend on this change. With
+`option_independent_secrets` ([bolts#17][bolts17]) and threshold ECDSA, a
+k-of-n node runs on P2WSH channels, which can already be announced; a
+prototype signer group runs that way with Core Lightning and lnd on regtest.
+Taproot channels would make the signing simpler, since Schnorr is linear
+(nested MuSig2), and a k-of-n node on them needs this change to route
+publicly. Its MuSig2 nonces then need care: the node's nonce reaches the
+peer before its commitment exists, so any K of its signers must be able to
+complete it.
 
 ## Choices specific to this specification
 
