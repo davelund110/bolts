@@ -230,9 +230,35 @@ peers, but they should favour the new protocol when making routing decisions.
 
 While the network is in the upgrade phase, nodes will likely want to advertise
 on both the old and new protocols for P2WSH channels so that older nodes
-continue to see their channels. Eventually, when most of the network has
-advertised their understanding of the new protocol, nodes can stop advertising
-on the old protocol.
+continue to see their channels.
+
+On this chain the upgrade phase ends at a fixed block height, the BOLT 7
+cutoff height:
+
+| Chain    | BOLT 7 cutoff height |
+| -------- | -------------------- |
+| mainnet  | not yet set          |
+| testnet4 | not yet set          |
+
+The maintainers set it in a release, at least 4,320 blocks (about a month)
+after the second implementation on the network ships this protocol.
+
+A node:
+  - once both it and its peer have negotiated `option_gossip_v2_p2wsh`:
+    - SHOULD announce its public P2WSH channels with `channel_announcement_2`
+      as well as `channel_announcement`.
+  - from the BOLT 7 cutoff height on:
+    - MUST NOT relay `channel_announcement`, `channel_update` or
+      `node_announcement` messages.
+    - SHOULD treat a channel announced only with `channel_announcement` as
+      unannounced.
+
+#### Rationale
+
+A height switches every node at the same block. A threshold measured on the
+graph, such as a share of P2WSH channels also announced with
+`channel_announcement_2`, would not: every node sees a different graph, so
+nodes would stop relaying at different times.
 
 ## Specification
 
@@ -272,11 +298,14 @@ The proposed gossip upgrade is quite large and will require a lot of new code
 for most implementations. It is therefore proposed that the upgrade be done
 across a few feature bits. The following feature bits are proposed:
 
-| Bits  | Name                             | Description                                               | Context | Dependencies       |
-|-------|----------------------------------|-----------------------------------------------------------|---------|--------------------|
-| 70/71 | `option_gossip_v2`               | Node understands gossip v2 protocol                       | IN*     |                    | 
-| 72/73 | `option_gossip_v2_p2wsh`         | Node can advertise P2WSH channels with gossip v2 protocol | IN      | `option_gossip_v2` | 
-| 74/75 | `option_gossip_announce_private` | Node is able to announce a previously unannounced channel | IN      |                    | 
+| Bits    | Name                             | Description                                               | Context | Dependencies       |
+|---------|----------------------------------|-----------------------------------------------------------|---------|--------------------|
+| 518/519 | `option_gossip_v2`               | Node understands gossip v2 protocol                       | IN*     |                    |
+| 520/521 | `option_gossip_v2_p2wsh`         | Node can advertise P2WSH channels with gossip v2 protocol | IN      | `option_gossip_v2` |
+| 522/523 | `option_gossip_announce_private` | Node is able to announce a previously unannounced channel | IN      |                    |
+
+These are upstream's bits 70 to 75, moved next to `option_blake2b` and
+`option_unified_sigs` so that they cannot collide with upstream's assignments.
 
 The N* context above serves to indicate the legacy `node_announcement` message.
 All the rest of the contexts are for the new gossip messages defined in this
@@ -720,6 +749,10 @@ The sender:
   uniquely identifies the chain. Otherwise, the field should not be set.
 - MUST set `short_channel_id` to refer to the confirmed funding transaction,
   as specified in [BOLT #2](02-peer-protocol.md#the-channel_ready-message).
+- If the funding transaction's block height is below the
+  [BLAKE2b activation height](07-routing-gossip.md#the-blake2b-activation-height)
+  for the chain:
+    - MUST NOT send `channel_announcement_2`.
 - MUST set `outpoint` to the refer to funding transaction. This MUST refer to
   the same output as the `short_channel_id` field.
 - MUST set `capacity_satoshis` to the capacity of the channel in satoshis. This
@@ -745,6 +778,11 @@ The receiver:
     - SHOULD send a `warning`.
     - MAY close the connection.
     - MUST ignore the message.
+- if the `short_channel_id`'s block height is below the
+  [BLAKE2b activation height](07-routing-gossip.md#the-blake2b-activation-height)
+  for the chain:
+    - MUST ignore the message: that funding output predates the change of
+      proof of work, so its spend may not be visible to this node.
 - MUST use either the `short_channel_id` or the `outpoint` to retrieve the channel's claimed funding output:
   - if no such unspent output is found:
     - MAY send a `warning`.
@@ -1206,6 +1244,12 @@ The receiving node:
       channels.
 - SHOULD accept `channel_update_2`s for its own channels (even if non-public),
   in order to learn the associated origin nodes' forwarding parameters.
+- if the channel-id portion of `short_channel_id` has a block height below the
+  [BLAKE2b activation height](07-routing-gossip.md#the-blake2b-activation-height)
+  for the chain:
+    - MUST treat the channel as unannounced: MAY use an update sent by its own
+      peer on that channel, for that peer's forwarding parameters, and MUST
+      ignore any other.
 - if `signature` is NOT a valid [BIP340][bip-340] signature (using
   `signing_node_id` over `MsgHash("channel_update_2", "signature", m)`):
     - SHOULD send a `warning` and close the connection.
@@ -1346,8 +1390,8 @@ against the signer's pubkey, the signer's pubnonce, and the shared
 
 The following `MsgHash` function is defined which can be used to construct a
 32-byte message that can be used as a valid input to the [BIP-340][bip-340]
-signing and verification algorithms. This is the same tagged-hash format used
-by [BOLT #12][bolt-12].
+signing and verification algorithms. It has the same form as the tagged hash
+used by [BOLT #12][bolt-12], with its own tag prefix.
 
 _MsgHash:_
 - _inputs_:
@@ -1356,8 +1400,18 @@ _MsgHash:_
     * `message`: byte array — the canonical signed-range TLV byte sequence
       defined in [Pure TLV messages](#pure-tlv-messages).
 
-- Let `tag` = "lightning" || `message_name` || `field_name`
+- Let `tag` = "lightning-blake2b" || `message_name` || `field_name`
 - return SHA256(SHA256(`tag`) || SHA256(`tag`) || `message`)
+
+### Rationale
+
+Upstream's tag prefix is "lightning". This specification keeps mainnet's
+`chain_hash` (see [BOLT #7](07-routing-gossip.md#the-channel_announcement-message)),
+so `chain_hash` alone would not keep a message signed for one chain from
+being valid on the other, for example the `node_announcement_2` or
+`channel_update_2` of a node that runs on both. The prefix
+"lightning-blake2b" makes every signature in this document valid on this
+chain only.
 
 # Appendix B: Test Vectors
 
