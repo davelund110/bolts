@@ -217,9 +217,16 @@ This is formatted according to the Type-Length-Value format defined in [BOLT #1]
     1. type: 18 (`total_amount_msat`)
     2. data:
         * [`tu64`:`total_msat`]
+    1. type: 513 (`next_owner_index`)
+    2. data:
+        * [`tu16`:`next_owner_index`]
 
 `short_channel_id` is the ID of the outgoing channel used to route the
-message; the receiving peer should operate the other end of this channel.
+message; the receiving peer should operate the other end of this channel. For
+an output with more than two owners (see
+[Gossip V2](bolt-taproot-gossip.md#outputs-with-more-than-two-owners)), the
+receiving peer is instead the owner named by `next_owner_index`, its index in
+the output's `node_ids`.
 
 `amt_to_forward` is the amount, in millisatoshis, to forward to the
 next receiving peer specified within the routing information, or for
@@ -282,6 +289,11 @@ The writer of the TLV `payload`:
     - For every non-final node:
       - MUST include `short_channel_id`
       - MUST NOT include `payment_data`
+      - if `short_channel_id` names an output with more than two owners:
+        - MUST include `next_owner_index`, set to the next node's index in
+          the output's `node_ids`.
+      - otherwise:
+        - MUST NOT include `next_owner_index`.
     - For the final node:
       - MUST NOT include `short_channel_id`
       - if the recipient provided `payment_secret`:
@@ -331,9 +343,16 @@ The reader:
     - MUST return an error if `path_key` is set in the incoming `update_add_htlc` or `current_path_key` is present.
     - MUST return an error if `amt_to_forward` or `outgoing_cltv_value` are not present.
     - if it is not the final node:
+      - if `short_channel_id` names an output with more than two owners:
+        - MUST return an `invalid_onion_payload` error if `next_owner_index`
+          is not present, is not less than the number of keys in the output's
+          `node_ids`, or is its own index.
+        - Let the next peer be the owner at `next_owner_index`.
+      - otherwise:
+        - Let the next peer be the peer indicated by the channel `short_channel_id`.
       - MUST return an error if:
         - `short_channel_id` is not present,
-        - it cannot forward the HTLC to the peer indicated by the channel `short_channel_id`.
+        - it cannot forward the HTLC to the next peer.
         - incoming `amount_msat` - `fee` < `amt_to_forward` (where `fee` is the advertised fee as described in [BOLT #7](07-routing-gossip.md#htlc-fees))
         - `cltv_expiry` - `cltv_expiry_delta` < `outgoing_cltv_value`
   - If it is the final node:
@@ -659,6 +678,13 @@ hop in the onion packet.
 In the event that two peers have multiple channels, the downstream node will be
 able to decrypt the next hop payload regardless of which channel the packet is
 sent across.
+
+Behind an output with more than two owners, `short_channel_id` alone does not
+say which owner the HTLC goes to next, so the sender names that owner with
+`next_owner_index`. The type is odd because only the output's owners read it.
+Presenting the output as a single virtual node would avoid the field, but
+that node would need a key every owner can decrypt with, a shared secret the
+owners should not have to hold.
 
 Nodes implementing non-strict forwarding are able to make real-time assessments
 of channel bandwidths with a particular peer, and use the channel that is
