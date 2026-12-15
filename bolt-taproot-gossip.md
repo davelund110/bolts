@@ -1643,6 +1643,13 @@ ideas mentioned in the following references:
 - [Roasbeef's post][ml-roasbeef-2022-tr-chan-announcement] on Taproot-aware
   Channel Announcements + Proof Verification which expands on the details of how
   taproot channel verification should work.
+- [ZmnSCPxj's post][delving-zmn-2024-multiparty] on a Lightning Network of
+  multi-party mechanisms, which proposed announcing an output with a list of
+  nodes whose signatures are combined with MuSig2, a limit of about 1,000
+  routing nodes per output set by the message size, and routing through such
+  outputs. The [shared-output extension](#outputs-with-more-than-two-owners)
+  builds on that idea, but names the next owner with the `scid` and an owner
+  index instead of a short node ID.
 
 [bolt-7]: ./07-routing-gossip.md
 [bolt-3]: ./03-transactions.md
@@ -1654,6 +1661,7 @@ ideas mentioned in the following references:
 [open-chan-msg]: ./02-peer-protocol.md#the-open_channel-message
 [ml-rusty-2019-gossip-v2]: https://lists.linuxfoundation.org/pipermail/lightning-dev/2019-July/002065.html
 [ml-roasbeef-2022-tr-chan-announcement]: https://lists.linuxfoundation.org/pipermail/lightning-dev/2022-March/003526.html
+[delving-zmn-2024-multiparty]: https://delvingbitcoin.org/t/a-lightning-network-of-multi-party-mechanisms/1163
 [bip-340]: https://github.com/bitcoin/bips/blob/master/bip-0340.mediawiki
 [bip-340-verify]: https://github.com/bitcoin/bips/blob/master/bip-0340.mediawiki#verification
 [simple-taproot-chans]: https://github.com/lightning/bolts/pull/995
