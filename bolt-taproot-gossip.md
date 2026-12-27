@@ -32,6 +32,8 @@ and that use a pure TLV based structure.
     * [The `channel_update_2` Message](#the-channel_update_2-message)
 * [Appendix A: Algorithms](#appendix-a-algorithms)
     * [Partial Signature Calculation](#partial-signature-calculation)
+        * [Signing With More Than Two Owners](#signing-with-more-than-two-owners)
+        * [Two Owners](#two-owners)
     * [Partial Signature Verification](#partial-signature-verification)
     * [Signature Message Construction](#signature-message-construction)
 * [Appendix B: Test Vectors](#appendix-b-test-vectors)
@@ -191,9 +193,17 @@ names the signing owner with it (see
 output names the next owner with it (see
 [BOLT #4](04-onion-routing.md#payload-format)).
 
+Owners who want to announce an output MUST build its internal key from
+their funding keys in `MuSig2.KeySort` order, as `P_internal` above. An
+internal key aggregated in any other order can still be spent, but cannot be
+announced with `bitcoin_keys`: verifiers sort the keys before aggregating
+them, and get a different key.
+
 How the owners use a shared output among themselves, including how they
 collect the signature for its announcement, is outside this specification.
-For two owners, the `announcement_signatures_2` flow below applies.
+For two owners, the `announcement_signatures_2` flow below applies; for more,
+[Signing With More Than Two Owners](#signing-with-more-than-two-owners)
+describes one way that works.
 
 ## TLV Based Messages
 
@@ -1364,8 +1374,11 @@ The receiving node:
 - If the channel-id portion of `scid_endpoint` does NOT match a previous
   `channel_announcement_2` or `channel_announcement`, OR if the channel has
   been closed in the meantime:
-    - MUST ignore `channel_update_2`s that do NOT correspond to one of its own
-      channels.
+    - MAY hold a small number of such `channel_update_2`s, for a channel it
+      has not seen announced, for a short time, and process them if the
+      channel's `channel_announcement_2` arrives.
+    - otherwise, MUST ignore `channel_update_2`s that do NOT correspond to one
+      of its own channels.
 - SHOULD accept `channel_update_2`s for its own channels (even if non-public),
   in order to learn the associated origin nodes' forwarding parameters.
 - if the channel-id portion of `scid_endpoint` has a block height below the
@@ -1395,9 +1408,17 @@ A node choosing a route:
   - MUST NOT route through an output while the latest `channel_update_2` of
     any of its owners has the `whole_output` bit set.
   - MUST treat a shared output's `capacity_satoshis` as one limit shared by
-    all of its owners, not as a separate capacity for each owner.
+    all of its owners, not as a separate capacity for each owner, and across
+    all the parts of a multi-part payment.
   - if it models a shared output as pairs of owners:
     - MUST apply that one limit to all the pairs together.
+  - for a hop from owner A to owner B inside the output:
+    - MUST use A's latest `channel_update_2` for the hop's fee,
+      `cltv_expiry_delta`, `htlc_minimum_msat` and `htlc_maximum_msat`.
+    - MUST NOT use the hop if A has sent no `channel_update_2`, if A's latest
+      sets the `outgoing` bit, or if B's latest sets the `incoming` bit.
+  - MUST NOT route through the same shared output more than once in one
+    route.
   - if the output's announcement sets `expiry_height`:
     - SHOULD NOT route an HTLC through it whose `cltv_expiry` is above
       `expiry_height`.
@@ -1411,6 +1432,20 @@ Each owner of a shared output may advertise up to the output's whole
 capacity, since the owners would otherwise have to agree on every update and
 the liquidity among them changes without gossip. A route finder that counted
 each owner's capacity separately would see that liquidity several times over.
+A route finder that models the output as an edge from each owner to every
+other owner, the simplest way to add it to an existing graph, gives each edge
+the whole capacity: with one pass through the output per route, the one
+limit then only has to be summed across the parts of a payment.
+
+A hop inside the output takes the forwarding owner's policy, as a hop over a
+channel does: an owner's `channel_update_2` sets what it charges and needs for
+sending a payment on into the output.
+
+Every owner relays its own `channel_update_2`, and the owners hand the
+announcement and their updates to their nodes at about the same time, so a
+node can receive an owner's update from one peer before the output's
+announcement arrives from another. Holding a few such updates lets the node
+use them at once, instead of waiting for that owner's next update.
 
 ### Query Messages
 
@@ -1459,15 +1494,46 @@ fetch all of its owners' updates with bit 1 of `query_flag`.
 
 ## Partial Signature Calculation
 
-This section describes the two-party flow, with `announcement_signatures_2`.
-The owners of a shared output build the same signature with their own
-protocol: a MuSig2 session over all their keys, where
+The signature in `channel_announcement_2` comes from one MuSig2 session over
+all the announced keys, where
 
 - `u` is the number of keys in `node_ids` and `bitcoin_keys` together,
 - `pk1..u` is `node_ids` followed by `bitcoin_keys` (or by `taproot_key`
   when `bitcoin_keys` is absent), sorted with `MuSig2.KeySort`,
 - each owner signs once with each of its keys, and the partial signatures
   are aggregated with `MuSig2.PartialSigAgg`.
+
+Two owners collect it with `announcement_signatures_2`
+([Two Owners](#two-owners)); the owners of a shared output, with their own
+protocol.
+
+### Signing With More Than Two Owners
+
+This subsection is not normative. Owners who share an output already talk to
+each other, so they can collect the signature over their own links. One flat
+MuSig2 session over every key is enough: no nested aggregation is needed,
+since each party signs with each of its keys directly. Three rounds work:
+
+1. Each owner sends its node key. The owners already know the funding keys
+   that make up the output. With every node key, each owner can sort
+   `node_ids`, build the message and compute `P_agg`.
+2. Each party sends a public nonce for each of its keys: an owner's node key
+   and its funding key or keys. A party that funds the output without
+   routing through it takes part with its funding keys alone.
+3. Each party sends a partial signature for each of its keys. Every owner
+   checks each one with `MuSig2.PartialSigVerify`, aggregates them with
+   `MuSig2.PartialSigAgg`, and checks the result against `P_agg`. Any owner
+   can then send the announcement; a duplicate from another owner is the
+   same message.
+
+A node key signs like any other key in the session. A node can make the
+partial signature for its node key with its usual MuSig2 signing interface,
+so that private key never leaves the node, while the funding keys can stay
+with whatever software runs the output. A party can receive another party's
+first-round message before it has started the session itself, and should
+keep it until it has.
+
+### Two Owners
 
 When both nodes have exchanged a `channel_ready` message containing the
 `announcement_node_pubnonce` and `announcement_bitcoin_pubnonce` fields then
