@@ -1454,8 +1454,10 @@ messages defined here: `query_channel_range` replies carry block heights for
 `channel_update_2`, and `gossip_timestamp_filter` takes a block height range.
 They name the two ends of a channel as node 1 and node 2; for an output
 announced with `channel_announcement_2`, node 1 and node 2 are the owners at
-index 0 and 1 of its `node_ids`. An output with more than two owners is
-covered by the following requirements.
+index 0 and 1 of its `node_ids`. The checksum of a `channel_update_2` is the
+CRC32C of its TLV stream without the `block_height` (type 4) and `signature`
+(type 240) records: every other record, as type, length and value, in order.
+An output with more than two owners is covered by the following requirements.
 
 The receiver of `query_short_channel_ids`, for each `short_channel_id` of an
 output with more than two owners:
