@@ -1484,11 +1484,53 @@ with more than two owners in its reply:
       with no `channel_update_2`), concatenated in the order of `node_ids`,
       and `checksum_node_id_2` to 0.
 
+The sender of `gossip_timestamp_filter`:
+  - MUST NOT include `block_height_range` unless the receiver has signaled
+    `option_gossip_v2`.
+  - if it wants relayed `channel_update_2`s as they arrive:
+    - SHOULD set `first_block_height` to no more than
+      `current_block_height − max_backdate_blocks`.
+
+The sender of `reply_channel_range`:
+  - SHOULD NOT include an output announced only with `channel_announcement_2`
+    unless the receiver has signaled `option_gossip_v2`.
+
+The receiver of `reply_channel_range`, for each pair of values in
+`timestamps_blockheights_tlv`:
+  - if it holds the `channel_announcement_2` for that `short_channel_id`:
+    - MUST read both values as block heights.
+  - if it holds the `channel_announcement` for that `short_channel_id`:
+    - MUST read both values as timestamps.
+  - otherwise:
+    - MAY read the pair as block heights if both values are below
+      500,000,000 and they are not both 0, and as timestamps otherwise.
+    - MUST NOT discard a pair it reads as block heights by the staleness rule
+      for timestamps.
+
 #### Rationale
 
 The replies have room for two ends per channel. Folding every owner into the
 first lets a node see that something changed for a shared output, and then
 fetch all of its owners' updates with bit 1 of `query_flag`.
+
+Type 2 of `gossip_timestamps_filter_tlvs` is even, so a peer that doesn't
+understand it fails the connection. Outputs announced only with
+`channel_announcement_2` are of no use to a peer without `option_gossip_v2`,
+and their block heights would read as long-stale timestamps.
+
+Owners may backdate a `channel_update_2` by up to `max_backdate_blocks`
+(see [Rate Limiting](#rate-limiting)), so a fresh update can carry a
+`block_height` well below the current one. A `block_height_range` that starts
+at the current height would let a peer relay none of those. Starting it
+`max_backdate_blocks` back covers every update a node would accept. The price
+is that the receiver also sends, once, the updates already in that window.
+
+A reply doesn't say which kind of announcement a channel has, and a node
+learning of a channel for the first time holds neither. No timestamp below
+500,000,000 (November 1985) is fresh, and block heights will not reach it for
+thousands of years; Bitcoin's `nLockTime` splits at the same value. A node
+that applied the timestamp staleness rule to block heights would discard
+every output announced with `channel_announcement_2` and never query it.
 
 # Appendix A: Algorithms
 
